@@ -145,11 +145,11 @@ export function mount(root, ctx) {
     const screen = active === 'takeoff' ? takeoffScreen(flight, settings) : landingScreen(flight, settings, active === 'enroute');
     body.append(screen);
   };
-  const bar = h('nav', { class: 'opt-tabs', role: 'tablist' }, TABS.map(([id, label]) => h('button', {
+  const bar = h('nav', { class: 'opt-tabs', role: 'tablist', style: 'position:sticky;top:0;z-index:5;border-top:0;border-bottom:1px solid #1c2330' }, TABS.map(([id, label]) => h('button', {
     type: 'button', role: 'tab', disabled: id === 'wb', title: id === 'wb' ? T('Pendiente', 'Coming soon') : null, dataset: { id }, 'aria-selected': String(id === active),
     onClick: () => { forgetPerfPrefill(); active = id; [...bar.children].forEach((b) => b.setAttribute('aria-selected', String(b.dataset.id === id))); draw(); },
   }, label)));
-  view.append(h('div', { class: 'opt' }, body, bar));
+  view.append(h('div', { class: 'opt' }, bar, body));
   loadRunwayDb().then((d) => { RWY = d; ready = true; if (alive) draw(); });
   loadPerfDb().then(() => { if (alive && ready) draw(); });
   const offPerf = onPerfDb(() => { if (alive) draw(); });
