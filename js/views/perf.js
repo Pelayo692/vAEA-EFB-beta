@@ -345,9 +345,9 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '', recAb 
   const lobeUp = (x0) => `L ${cl(x0 - 36)} ${Y} C ${cl(x0 - 15)} ${Y}, ${cl(x0 - 12)} ${Y - 15}, ${cl(x0 - 12)} ${Y - 42} L ${cl(x0 + 14)} ${Y - 42} C ${cl(x0 + 14)} ${Y - 15}, ${cl(x0 + 17)} ${Y}, ${cl(x0 + 36)} ${Y}`;
   const lobeDown = (x0) => `L ${cl(x0 + 36)} ${Y + H} C ${cl(x0 + 17)} ${Y + H}, ${cl(x0 + 14)} ${Y + H + 15}, ${cl(x0 + 14)} ${Y + H + 42} L ${cl(x0 - 12)} ${Y + H + 42} C ${cl(x0 - 12)} ${Y + H + 15}, ${cl(x0 - 15)} ${Y + H}, ${cl(x0 - 36)} ${Y + H}`;
   let pave = `M ${X0} ${Y}`;
-  for (const g of above) pave += lobeUp(sx(g.dist));
+  for (const g of above) pave += lobeUp(Math.min(sx(g.dist), endX - 20));
   pave += `L ${endX} ${Y} L ${endX} ${Y + H}`;
-  for (const g of below.filter((x) => x.side === 'R').sort((a, b) => b.dist - a.dist)) pave += lobeDown(sx(g.dist));
+  for (const g of below.filter((x) => x.side === 'R').sort((a, b) => b.dist - a.dist)) pave += lobeDown(Math.min(sx(g.dist), endX - 20));
   pave += `L ${X0} ${Y + H} Z`;
   // bocas de salida en cada borde: ahí se interrumpe la línea de borde de la pista
   const mouths = { L: [], R: [] };
@@ -440,7 +440,7 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '', recAb 
     + `<text x="${g.labelX}" y="${yDist}" fill="#d8d7cc" font-size="9.5" text-anchor="middle">${esc(g.distText)}</text>`;
   const sided = [...above, ...below].filter((g) => g.side);
   const taxiMarks = sided.map((g) => {
-    const x0 = sx(g.dist), up = g.side === 'L', s = up ? -1 : 1, edgeY = up ? Y : Y + H;
+    const x0 = Math.min(sx(g.dist), endX - 20), up = g.side === 'L', s = up ? -1 : 1, edgeY = up ? Y : Y + H;
     // la línea amarilla viene por la central de la pista y gira en un arco amplio de 90°, como en la foto:
     // tangente a la pista al empezar y perpendicular al salir por el eje del conector
     const R = 32, cy = Y + H / 2;
@@ -889,7 +889,7 @@ function landingScreen(flight, settings, enroute) {
     // intersección guarda la distancia física hasta el final del pavimento; si el umbral está
     // desplazado, se resta el desplazamiento. La TORA declarada ya no sirve para esto.
     const dthrL = RWY?.[icaoNow()]?.[I.rwy.value]?.dthr || 0;
-    const exits = (recipRec?.intx || []).map((x) => ({ id: x.id, dist: x.lda - dthrL, side: x.side === 'L' ? 'R' : x.side === 'R' ? 'L' : null })).filter((x) => x.dist > 0 && x.dist < lda).sort((a, b) => a.dist - b.dist);
+    const exits = (recipRec?.intx || []).map((x) => ({ id: x.id, dist: x.lda - dthrL, side: x.side === 'L' ? 'R' : x.side === 'R' ? 'L' : null })).filter((x) => x.dist > 0 && x.dist <= lda).sort((a, b) => a.dist - b.dist);
     // Luz en el aeropuerto ahora mismo (posición + sol): de noche el gráfico enciende las luces de pista
     const apos = APOS?.[icaoNow()];
     const phase = apos ? dayPhase(sunPos(apos[0], apos[1], Date.now()).alt) : 'day';
