@@ -257,7 +257,9 @@ export function computeLanding(i) {
   // Recomendado: la frenada más suave que cabe (de menos a más: 1, 2, 3, MAX, MANUAL); si ninguna cabe, MAX MANUAL
   const pick = ab !== 'OPT' ? (list.find((r) => r.ab === ab) || list[0])
     : (['1', '2', '3', 'MAX', 'MANUAL'].map((b) => list.find((r) => r.ab === b)).filter(Boolean).find((r) => r.req <= ldaEff * 0.95) || list[0]);
-  return { flapLabel: nncCfg ? (nncCfg.flap ? String(nncCfg.flap) : 'UP') : String(flap), nncName: nncCfg?.name || null,
+  const leverLabel = (id) => id.includes('flap-lever-15-or-25') ? '15/25' : id.includes('flap-lever-30') ? '30' : id.includes('flap-lever-15') ? '1-15' : id.includes('indicated-flaps-15') ? '1-15' : id.includes('indicated-flaps-30') ? '15-30' : id.includes('indicated-flaps-40') ? '30-40' : 'UP';
+  return { flapLabel: nncCfg ? (nncCfg.flap ? String(nncCfg.flap) : leverLabel(nncCfg.id)) : String(flap), nncName: nncCfg?.name || null,
+    vrefBase: nncCfg ? (nncCfg.vrefBase || flap) : flap, vrefNncAdd: nncCfg?.vrefAdd || 0,
     vref, vrefTab, vrefAdd: Math.max(5, vrefAdd), vapp, add: vapp - vref, flap, flapOpt: !(flapIn && flapIn !== 'OPT'), abOpt: ab === 'OPT', ab: pick.ab, real: pick.real, req: pick.req, fits: pick.req <= ldaEff, margin: Math.round(ldaEff - pick.req), ldaEff: Math.round(ldaEff), list, head: wind.head, tables: !!L,
 cross: wind.cross, side: wind.side, pa: Math.round(dd.pa),
     macg: fcom?.macg ? (() => { const g = fcom.macg({ wKg, oatC: oat, paFt: pa0 }) + (ac === 'OFF' ? 0.2 : 0) - (ai === 'ENG' ? 0.1 : ai === 'ENGWING' ? 0.3 : 0);
