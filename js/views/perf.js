@@ -485,7 +485,7 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '', recAb 
       lights += dot(lx, Y + 2.5, c);
       lights += dot(lx, Y + H - 2.5, c);
     }
-    if (dthr) for (let i = 0; i < 5; i++) lights += dot(TX, Y - 5 - i * 5.5, '#2ee66b', 1.3) + dot(TX, Y + H + 5 + i * 5.5, '#2ee66b', 1.3);
+    if (dthr) for (let i = 0; i < 3; i++) lights += dot(TX, Y - 4 - i * 4.5, '#2ee66b', 1.3) + dot(TX, Y + H + 4 + i * 4.5, '#2ee66b', 1.3);
     for (let i = 0; i < 10; i++) {
       const ly = Y + 4 + i * (H - 8) / 9;
       lights += dot(TX + 2, ly, '#2ee66b', 1.3) + dot(endX - 2, ly, '#ff4d4d', 1.3);
