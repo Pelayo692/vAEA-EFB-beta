@@ -562,14 +562,13 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '', recAb 
       <linearGradient id="vaeaAsphGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${pal.asph[0]}"/><stop offset="1" stop-color="${pal.asph[1]}"/></linearGradient>
       <clipPath id="vaeaPaveClip"><path d="${pave}"/></clipPath>
     </defs>
-    <rect x="2" y="30" width="636" height="${svgH - 32}" rx="10" fill="url(#vaeaGrassGrad)"/>
     <path d="${pave}" fill="#000" opacity=".28" transform="translate(0 3)"/>
     <path d="${pave}" fill="url(#vaeaConcGrad)"/>
     <rect x="${X0}" y="${Y}" width="${endX - X0}" height="${H}" fill="url(#vaeaAsphGrad)"/>
     ${overlay}<g opacity="${pal.mark}">${edgeLine(Y, 'L')}${edgeLine(Y + H, 'R')}${chevrons}${keys}${tdz}${center}${taxiMarks}</g>
     ${lights}${lanes}${designators}${legend}${aboveSvg}${belowSvg}
   </svg>`;
-  return h('div', { class: 'opt-diag' },
+  return h('div', { class: 'opt-diag', style: 'background:transparent;border:0;text-align:center' },
     h('div', { class: 'opt-dh' },
       h('div', { class: 'opt-dl' }, h('span', {}, `${T('Pista', 'Runway')} ${rwy || '–'}${hdg ? ` · ${String(hdg).padStart(3, '0')}°` : ''} · LDA ${fmtNum(lda)} m${phaseLabel ? ` · ${phaseLabel}` : ''}`)),
       h('div', { class: 'opt-dm' }, h('span', {}, T('Carril de frenada por autofreno, del umbral a la parada real', 'Braking lane per autobrake, from threshold to actual stop'))),
@@ -596,7 +595,7 @@ function diagram(r, { rwy, tora, cwy, swy, cond }) {
   </svg>`;
   const m = (v) => `${fmtNum(v)} M`;
   const hw = r.head;
-  return h('div', { class: 'opt-diag' },
+  return h('div', { class: 'opt-diag', style: 'background:transparent;border:0;text-align:center' },
     h('div', { class: 'opt-dh' },
       h('div', { class: 'opt-dl' }, h('span', { class: 'g' }, `AE-GO: ${m(ae)}`), h('span', { class: 'm' }, `EO-GO: ${m(eo)}`), h('span', { class: 'c' }, `ACCEL-STOP: ${m(asd)}`)),
       h('div', { class: 'opt-dm' }, h('span', {}, `TORA: ${m(tora)}`), h('span', {}, `CWY: ${m(cwy)}`), h('span', {}, `SWY: ${m(swy)}`)),
