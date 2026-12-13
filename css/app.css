@@ -2363,3 +2363,8 @@ button.lb-row:hover { background: color-mix(in srgb, var(--accent) 7%, transpare
 .bright-pop input[type=range] { width: 190px; accent-color: var(--accent); }
 .bright-pop .btn { background: #1b2740; color: #fff; border: 1px solid rgba(255,255,255,.2); width: 40px; height: 40px; padding: 0; font-size: 22px; line-height: 1; }
 .bright-val { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* En el iPad del sim: marco negro opaco dentro de la propia pantalla, para que el borde quede definido */
+.in-sim, .in-sim body { background: #04070d; }
+.in-sim #root { padding: 10px; }
+.in-sim #app { border-radius: 22px; overflow: hidden; }
