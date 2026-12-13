@@ -336,9 +336,9 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '', recAb 
   const rowsAbove = assignRows(above);
   const rowsBelow = assignRows(below);
   // geometría vertical según lo que haya que dibujar encima y debajo de la pista
-  const Y = rowsAbove ? 112 + (rowsAbove - 1) * 34 : 64;
+  const Y = rowsAbove ? 128 + (rowsAbove - 1) * 34 : 80;
   const belowBase = below.some((g) => g.side === 'R') ? 58 : 26;
-  const svgH = rowsBelow ? Y + H + belowBase + (rowsBelow - 1) * 34 + 23 : Y + H + 20;
+  const svgH = rowsBelow ? Y + H + belowBase + (rowsBelow - 1) * 34 + 39 : Y + H + 36;
   // silueta única del pavimento: la pista con un conector perpendicular de entronques curvos por cada salida con lado conocido
   // entronques recortados a los extremos de la pista: una salida junto a la cabecera no debe pasarse del pavimento
   const cl = (v) => Math.max(X0, Math.min(endX, v));
@@ -485,7 +485,7 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '', recAb 
       lights += dot(lx, Y + 2.5, c);
       lights += dot(lx, Y + H - 2.5, c);
     }
-    if (dthr) for (let i = 0; i < 3; i++) lights += dot(TX, Y - 4 - i * 4.5, '#2ee66b', 1.3) + dot(TX, Y + H + 4 + i * 4.5, '#2ee66b', 1.3);
+    if (dthr) for (let i = 0; i < 5; i++) lights += dot(TX, Y - 5 - i * 5.5, '#2ee66b', 1.3) + dot(TX, Y + H + 5 + i * 5.5, '#2ee66b', 1.3);
     for (let i = 0; i < 10; i++) {
       const ly = Y + 4 + i * (H - 8) / 9;
       lights += dot(TX + 2, ly, '#2ee66b', 1.3) + dot(endX - 2, ly, '#ff4d4d', 1.3);
