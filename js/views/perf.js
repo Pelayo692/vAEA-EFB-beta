@@ -365,7 +365,7 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '', recAb 
   // 45x6 m con 18 m de separación interior, a la distancia de tabla según LDA; TDZ patrón B cada 150 m
   // (dos barras por lado, una sola en el último par), omitiendo el par que cae junto al aiming point.
   // En los dos extremos, porque cada sentido tiene su zona de toma. Eje con trazos 30/20.
-  const aimDist = lda >= 2400 ? 400 : lda >= 1200 ? 300 : lda >= 800 ? 250 : 150;
+  const aimDist = 300;
   const keys = Array.from({ length: 12 }, (_, i) => `<rect x="${TX + 3}" y="${Y + 4 + i * 4.15}" width="14" height="2.5" fill="#fff" opacity=".92"/>`
     + `<rect x="${endX - 17}" y="${Y + 4 + i * 4.15}" width="14" height="2.5" fill="#fff" opacity=".92"/>`).join('');
   const nPairs = lda >= 2400 ? 6 : lda >= 1500 ? 4 : lda >= 1200 ? 3 : lda >= 900 ? 2 : 1;
@@ -373,7 +373,7 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '', recAb 
   const tdzEnd = (flip) => {
     // secuencia número → tres barras → aiming point → resto, con los huecos de siempre en pantalla
     // aunque la escala se comprima (umbral desplazado): las separaciones se respetan en píxeles
-    const pairs = tdzPos.filter((m) => m > 150);
+    const pairs = tdzPos;
     const items = [
       ...pairs.filter((m) => m < aimDist).map((m, i) => ({ m, w: 10, n: 3 })),
       { m: aimDist, w: 18, aim: true },
@@ -409,7 +409,7 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '', recAb 
       chevrons += `<path d="M ${cx - shaft / 2} ${cy} L ${cx + shaft / 2} ${cy} M ${cx + shaft / 2} ${cy} L ${cx + shaft / 2 - 6} ${cy - 4.5} M ${cx + shaft / 2} ${cy} L ${cx + shaft / 2 - 6} ${cy + 4.5}" fill="none" stroke="#fff" stroke-width="1.3" opacity=".85"/>`;
     }
   }
-  const center = `<line x1="${TX + 34}" y1="${Y + H / 2}" x2="${endX - 34}" y2="${Y + H / 2}" stroke="#fff" stroke-width="1.3" stroke-dasharray="18 12" opacity=".92"/>`;
+  const center = `<line x1="${TX + 50}" y1="${Y + H / 2}" x2="${endX - 50}" y2="${Y + H / 2}" stroke="#fff" stroke-width="1.3" stroke-dasharray="18 12" opacity=".92"/>`;
   const designators = `<text transform="translate(${TX + 26} ${Y + H / 2}) rotate(90)" fill="#fff" font-size="14" font-weight="800" letter-spacing="1" text-anchor="middle" opacity="${(0.92 * pal.mark).toFixed(2)}">${esc(rwyNum) || '--'}</text>`
     + `<text transform="translate(${endX - 26} ${Y + H / 2}) rotate(-90)" fill="#fff" font-size="14" font-weight="800" letter-spacing="1" text-anchor="middle" opacity="${(0.92 * pal.mark).toFixed(2)}">${esc(recipRwy(rwyNum))}</text>`;
   // el tramo de frenada recomendado, ligeramente teñido
