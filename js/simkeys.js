@@ -140,7 +140,7 @@ export function installSimKeys() {
 /** En el iPad del simulador: agarrar la pantalla con el ratón y arrastrar en cualquier dirección para moverse. */
 export function installSimDrag() {
   if (!inSim) return;
-  const skip = 'input,textarea,select,svg,canvas,.osk,[data-nodrag],[contenteditable]';
+  const skip = 'input,textarea,select,svg,canvas,.osk,[data-nodrag],[contenteditable],a,button,[role="button"],label,summary';
   const scroller = (el) => {
     for (let n = el; n && n !== document.body; n = n.parentElement) {
       const cs = getComputedStyle(n);
@@ -157,13 +157,13 @@ export function installSimDrag() {
   addEventListener('pointermove', (e) => {
     if (!d) return;
     const dx = e.clientX - d.x, dy = e.clientY - d.y;
-    if (!moved && Math.hypot(dx, dy) < 6) return;
+    if (!moved && Math.hypot(dx, dy) < 12) return;
     moved = true; d.el.scrollLeft -= dx; d.el.scrollTop -= dy; d.x = e.clientX; d.y = e.clientY;
     document.body.classList.add('sim-grab');
   }, true);
   const end = () => { d = null; document.body.classList.remove('sim-grab'); };
   addEventListener('pointerup', end, true); addEventListener('pointercancel', end, true);
-  addEventListener('click', (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+  addEventListener('click', (e) => { if (moved && !e.target.closest?.('a,button,[role="button"]')) { e.stopPropagation(); e.preventDefault(); } moved = false; }, true);
 }
 
 /** En el iPad del simulador la lista nativa de un desplegable no se dibuja: se abre una propia junto a la casilla. */

@@ -318,7 +318,9 @@ main.opening { animation: app-open .22s var(--ease); }
 /* Iconos juntos, desde arriba: el hueco de abajo queda libre para futuras aplicaciones */
 .app-grid { --tile: clamp(80px, 9vw, 108px); flex: 1; display: flex; flex-wrap: wrap; align-content: flex-start; justify-content: center; gap: clamp(44px, 6vw, 72px) clamp(56px, 8vw, 110px); padding: 44px clamp(0px, 5vw, 80px) 4px; }
 .app-grid .app-icon { width: var(--tile); }
-.app-icon { display: flex; flex-direction: column; align-items: center; gap: 12px; color: #fff; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.app-icon { display: flex; flex-direction: column; align-items: center; gap: 12px; color: #fff; text-decoration: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; cursor: pointer; }
+.app-icon .tile, .app-icon .lbl { pointer-events: none; }
+.app-icon .tile .logo { -webkit-user-drag: none; user-select: none; }
 .app-icon .tile { position: relative; overflow: hidden; width: var(--tile); height: var(--tile); border-radius: 23%; display: grid; place-items: center; color: #fff; box-shadow: 0 12px 26px rgba(0,0,0,.36); transition: transform .15s var(--ease), filter .15s; }
 .app-icon .tile::before { content: ''; position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(255,255,255,.28), rgba(255,255,255,0) 55%); pointer-events: none; }
 .app-icon .tile .art { position: relative; width: 88%; height: 88%; filter: drop-shadow(0 2px 3px rgba(0,0,0,.28)); }
@@ -343,7 +345,9 @@ main.opening { animation: app-open .22s var(--ease); }
   .home-chip { grid-column: 1 / -1; grid-row: 2; justify-content: center; min-width: 0; }
 }
 
-.home-btn { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 1200; width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; color: #fff; text-decoration: none; background: rgba(10, 17, 36, .66); border: 1px solid rgba(255,255,255,.24); backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4); box-shadow: 0 8px 24px rgba(0,0,0,.38); transition: background .15s, transform .15s var(--ease); }
+.home-btn { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 1200; width: 58px; height: 58px; touch-action: manipulation; cursor: pointer; }
+.home-btn svg { pointer-events: none; }
+.home-btn { border-radius: 50%; display: grid; place-items: center; color: #fff; text-decoration: none; background: rgba(10, 17, 36, .66); border: 1px solid rgba(255,255,255,.24); backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4); box-shadow: 0 8px 24px rgba(0,0,0,.38); transition: background .15s, transform .15s var(--ease); }
 .home-btn:hover { background: color-mix(in srgb, var(--accent) 80%, #0a1124); }
 .home-btn:active { transform: translateX(-50%) scale(.92); }
 .home-btn:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }

@@ -275,10 +275,11 @@ export function computeLanding(i) {
       ? L.distance({ flap: f, ab: b, cond, wKg, paFt: pa0, headKt, slope, devC, vrefAdd: vrefTot, rev })
       : landingDistance({ wKg, flap: f, ab: b, paFt: pa0, head: headKt >= 0 ? headKt * 0.5 : headKt * 1.5, cf: cc.ld, slope }));
   const reqOf = (b, f) => {
-    if (nncCfg) { const d = dist(b, f, headEff); return enroute ? dist(b, f, wind.head) * 1.15 : cond === 'dry' ? d * 1.67 : Math.max(d * 1.15, dist(b, f, headEff) * 1.92); }
+    if (nncCfg) { const d = dist(b, f, headEff); if (d === null) return null; return enroute ? dist(b, f, wind.head) * 1.15 : cond === 'dry' ? d * 1.67 : Math.max(d * 1.15, dist(b, f, headEff) * 1.92); }
     if (!L) return landingDistance({ wKg, flap: f, ab: b, paFt: pa0, head: headEff, cf: cc.ld, slope }) * k;
-    if (enroute) return dist(b, f, wind.head) * 1.15; // evaluación en vuelo: distancia real + 15 %
+    if (enroute) { const d = dist(b, f, wind.head); return d === null ? null : d * 1.15; } // evaluación en vuelo: distancia real + 15 %
     const fact = L.distance({ flap: f, ab: b, cond, wKg, paFt: pa0, headKt: headEff, slope, devC, vrefAdd: vrefTot, rev });
+    if (fact === null) return null;
     if (cond === 'dry') return fact * 1.67;
     // despacho en pista no seca: lo que pide la tabla de ese estado +15 %, y como mínimo la distancia seca ×1,67×1,15
     const dry = L.distance({ flap: f, ab: b, cond: 'dry', wKg, paFt: pa0, headKt: headEff, slope, devC, vrefAdd: vrefTot, rev });
@@ -286,7 +287,7 @@ export function computeLanding(i) {
   };
   // CAT III autoland (FPPM): la LDA efectiva se divide por 1,15 (frenada media o mejor) o 1,3
   const ldaEff = cat === 'CAT3' && !enroute ? ldaM / (['dry', 'good', 'medium', '6', '5', '4', '3'].includes(cond) ? 1.15 : 1.3) : ldaM;
-  const softestAt = (f) => ['1', '2', '3', 'MAX', 'MANUAL'].findIndex((b) => reqOf(b, f) <= ldaEff);
+  const softestAt = (f) => ['1', '2', '3', 'MAX', 'MANUAL'].findIndex((b) => { const r = reqOf(b, f); return r !== null && r <= ldaEff; });
   const s30 = softestAt(30), s40 = softestAt(40);
   const flap = nncCfg ? (nncCfg.flap || nncCfg.vrefBase || 30) : flapIn === 'OPT' || !flapIn
     ? (((s30 >= 3) && s40 >= 0 && s40 < s30 && s40 <= 3) || (s30 < 0 && reqOf('MANUAL', 40) < reqOf('MANUAL', 30)) ? 40 : 30) : flapIn;
@@ -296,7 +297,7 @@ export function computeLanding(i) {
   const vapp = nncCfg && !nncCfg.flap ? baseVref + add : Math.min(baseVref + add, placard - 5); // VAPP = Vref + VREF ADD, sin pasar de placard-5
   const vref = vapp; // la Vref mostrada ya lleva el VREF ADD dentro, como en el FMC
   const effAdd = vapp - baseVref; // VREF ADD efectivo tras el tope de placard
-  const order = nncCfg ? LDG_ORDER.filter((b) => dist(b, flap, wind.head) !== null) : LDG_ORDER;
+  const order = LDG_ORDER.filter((b) => dist(b, flap, wind.head) !== null); // sin fila en tabla, fuera (AUTOBRAKE 1 mojado, NNC…)
   const list = order.map((b) => ({ ab: b, real: Math.round(dist(b, flap, wind.head)), req: Math.round(reqOf(b, flap)), cool: fcom?.cooling ? fcom.cooling({ wKg, oatC: oat, paFt: pa0, speedKt: baseVref + 5 - (wind.head >= 0 ? wind.head / 2 : wind.head * 1.5), ab: b, rev: true, brakes }) : brakeCooling({ wKg, vappKt: vapp, ab: b, oatC: oat }) }));
   // Recomendado: la frenada más suave que cabe (de menos a más: 1, 2, 3, MAX, MANUAL); si ninguna cabe, MAX MANUAL
   const pick = ab !== 'OPT' ? (list.find((r) => r.ab === ab) || list[0])

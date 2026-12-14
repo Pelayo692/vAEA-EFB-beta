@@ -33,6 +33,13 @@ test('VREF ADD: mitad del viento de cara + incremento de ráfaga, mínimo 5 y m�
   assert.equal(computeLanding({ ...base, rwy: '24R', wd: 140, ws: 13, wg: 23 }).vrefAdd, 5); // ráfaga de cola/cruzada (EDDB 24R): no suma
   assert.equal(computeLanding({ ...base, wd: 260, ws: 13, wg: 23 }).vrefAdd, 13); // con viento de cara, la ráfaga suma entera aunque venga en ángulo
 });
+test('aterrizaje: autofreno sin fila en tabla no se copia de otro ni se recomienda', () => {
+  // Como el FPPM en mojado: hay AUTOBRAKE 2 pero no 1.
+  const fcom = { landing: { distance: ({ ab }) => (ab === '1' ? null : { MANUAL: 1500, 2: 2600, 3: 2000, MAX: 1700 }[ab]) } };
+  const r = computeLanding({ wKg: 65000, flap: 30, qnh: 1013.25, elevFt: 0, ldaM: 3300, cond: 'wet', enroute: true, fcom });
+  assert.deepEqual(r.list.map((x) => x.ab), ['MANUAL', '2', '3', 'MAX']);
+  assert.equal(r.ab, '2');
+});
 test('aterrizaje: pista corta no cabe', () => {
   assert.equal(computeLanding({ wKg: 65000, flap: 30, qnh: 1013.25, elevFt: 0, ldaM: 1400, cond: 'wet' }).fits, false);
 });

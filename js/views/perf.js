@@ -17,6 +17,8 @@ import { watchXPlane } from '../xplane.js';
 import { loadAirportPos } from '../network.js';
 import { sunPos, dayPhase } from '../sun.js';
 import { xpList, xpSocket } from '../xpapi.js';
+import { store, flightKey } from '../store.js';
+import { getPerfScreen, putPerfScreen, putPerfActive, perfScreenKey } from '../perfstate.js';
 
 let procOff = null; // suscripción a la base de procedimientos de la pantalla de despegue visible
 let RWY = null; // base de pistas cargada por el piloto (rwydb.js)
@@ -52,6 +54,43 @@ const wnd = (el) => parseWind(el.value) || { dir: NaN, spd: NaN, gust: NaN };
 const UNITS = { wind: 'kt', temp: 'c', press: null }; // press null = la de ajustes (hPa por defecto)
 const KT_MS = 0.514444;
 const pressUnit = () => UNITS.press || (pUnit() === 'inhg' ? 'inhg' : 'hpa');
+// ───── persistencia: últimas entradas por vuelo y pestaña; al volver, si estaba calculado, se recalcula ─────
+const perfKeyFor = (flight, kind) => perfScreenKey(flightKey(flight), kind);
+const savedPerfFor = (flight, kind) => {
+  const pf = peekPerfPrefill();
+  if (pf?.kind === kind && pf.icao) return null; // venir de Flight › Pistas manda sobre lo guardado
+  const saved = getPerfScreen(store.get().perf, perfKeyFor(flight, kind));
+  if (saved) Object.assign(UNITS, saved.units);
+  return saved;
+};
+const collectPerf = (I, S) => ({
+  inputs: Object.fromEntries(Object.entries(I).filter(([, el]) => el && 'value' in el).map(([k, el]) => [k, el.value])),
+  selects: Object.fromEntries(Object.entries(S).filter(([, el]) => el?.tagName === 'SELECT').map(([k, el]) => [k, el.value])),
+});
+const savePerf = (flight, kind, I, S, calculated, extra, weightUnit) => {
+  store.set({ perf: putPerfScreen(store.get().perf, perfKeyFor(flight, kind), { ...collectPerf(I, S), calculated, extra, units: { ...UNITS }, weightUnit }) });
+};
+/** Rellena los desplegables guardados; devuelve false si alguno ya no existe (p. ej. NNC sin tablas cargadas aún). */
+const applySavedSelects = (S, saved) => {
+  let complete = true;
+  for (const [k, el] of Object.entries(S)) {
+    if (el?.tagName !== 'SELECT' || !(k in saved.selects)) continue;
+    if (![...el.options].some((o) => o.value === saved.selects[k])) { complete = false; continue; }
+    el.value = saved.selects[k];
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  return complete;
+};
+const applySavedInputs = (I, saved, skip, weightUnit) => {
+  for (const [k, el] of Object.entries(I)) {
+    if (!el || !('value' in el) || skip.includes(k) || !(k in saved.inputs)) continue;
+    let v = saved.inputs[k];
+    if (k === 'w' && saved.weightUnit !== weightUnit && v !== '' && Number.isFinite(Number(v))) {
+      v = round(weightUnit === 'lb' ? C.conv.kgToLb(Number(v)) : C.conv.lbToKg(Number(v)));
+    }
+    el.value = v;
+  }
+};
 const windKt = (w) => (UNITS.wind === 'ms' ? { ...w, spd: w.spd / KT_MS, gust: w.gust / KT_MS } : w);
 const wndKt = (el) => windKt(wnd(el));
 const oatC = (v) => (UNITS.temp === 'f' ? C.conv.fToC(v) : v);
@@ -129,7 +168,7 @@ export function mount(root, ctx) {
   const { store } = ctx;
   const view = h('div', { class: 'view' });
   root.append(view);
-  let active = peekPerfPrefill()?.kind || 'takeoff'; // desde Flight → Pistas se puede abrir ya en despegue o en aterrizaje
+  let active = peekPerfPrefill()?.kind || store.get().perf?.active || 'takeoff'; // desde Flight → Pistas se puede abrir ya en despegue o en aterrizaje
   let alive = true;
   let ready = false;
   const body = h('div', {});
@@ -147,7 +186,7 @@ export function mount(root, ctx) {
   };
   const bar = h('nav', { class: 'opt-tabs', role: 'tablist', style: 'position:sticky;top:0;z-index:5;border-top:0;border-bottom:1px solid #1c2330' }, TABS.map(([id, label]) => h('button', {
     type: 'button', role: 'tab', disabled: id === 'wb', title: id === 'wb' ? T('Pendiente', 'Coming soon') : null, dataset: { id }, 'aria-selected': String(id === active),
-    onClick: () => { forgetPerfPrefill(); active = id; [...bar.children].forEach((b) => b.setAttribute('aria-selected', String(b.dataset.id === id))); draw(); },
+    onClick: () => { forgetPerfPrefill(); active = id; store.set({ perf: putPerfActive(store.get().perf, id) }); [...bar.children].forEach((b) => b.setAttribute('aria-selected', String(b.dataset.id === id))); draw(); },
   }, label)));
   view.append(h('div', { class: 'opt' }, bar, body));
   loadRunwayDb().then((d) => { RWY = d; ready = true; if (alive) draw(); });
@@ -606,6 +645,7 @@ function diagram(r, { rwy, tora, cwy, swy, cond }) {
 
 // ───── Despegue ─────
 function takeoffScreen(flight, settings) {
+  const saved = savedPerfFor(flight, 'takeoff');
   const o = flight?.ofp;
   const u = settings.weight;
   const tlr = o?.tlr?.takeoff;
@@ -667,6 +707,8 @@ function takeoffScreen(flight, settings) {
   const res = h('div', { class: 'opt-res' });
   const notes = h('div', { class: 'opt-notes' });
   let last = null;
+  let restoring = false, calculatedFlag = false;
+  const saveCurrent = (flag = calculatedFlag) => savePerf(flight, 'takeoff', I, S, flag, { tmode }, u);
 
   const calc = () => {
     calcEl?.classList.remove('stale');
@@ -688,10 +730,10 @@ function takeoffScreen(flight, settings) {
           'cg-high': T(`CG fuera de límites: con este peso debe estar entre ${band}.`, `CG out of limits: at this weight it must be between ${band}.`),
         }[lim.kind];
         if (lim.kind.startsWith('w-')) I.w.classList.add('bad'); else if (lim.kind !== 'cg-missing') I.cg.classList.add('bad');
-        res.append(h('div', { class: 'opt-warn opt-lim' }, msg)); last = null; return;
+        res.append(h('div', { class: 'opt-warn opt-lim' }, msg)); last = null; calculatedFlag = false; saveCurrent(false); return;
       }
     }
-    if (!ok(w, elev, oat, qv, tora)) { res.append(h('div', { class: 'opt-empty' }, T('Elige aeropuerto y pista de la base de datos y rellena viento, OAT y QNH. El peso viene del plan de vuelo.', 'Choose an airport and runway from the database and fill in wind, OAT and QNH. The weight comes from the flight plan.'))); last = null; return; }
+    if (!ok(w, elev, oat, qv, tora)) { calculatedFlag = false; saveCurrent(false); res.append(h('div', { class: 'opt-empty' }, T('Elige aeropuerto y pista de la base de datos y rellena viento, OAT y QNH. El peso viene del plan de vuelo.', 'Choose an airport and runway from the database and fill in wind, OAT and QNH. The weight comes from the flight plan.'))); last = null; return; }
     const wKg = u === 'lb' ? C.conv.lbToKg(w) : w;
     const inp0 = { wKg, flap: S.flap.value === 'OPT' ? 'OPT' : Number(S.flap.value), oat, qnh: qv, elevFt: elev, runwayM: tora + (S.cond.value === 'dry' ? 0.5 * Math.max(0, val(I.cwy) || 0) : 0), cwyM: Math.max(0, val(I.cwy) || 0), swyM: Math.max(0, val(I.swy) || 0), toraM: tora, cond: S.cond.value, ac: S.ac.value, ai: S.ai.value, slope: val(I.slope) || 0, cg: ok(cg) ? cg : 26, rwy: I.rwy.value, wd: wndKt(I.wind).dir, ws: wndKt(I.wind).spd, fcom: getFcom() };
     const ic = { OFF: 0, BAL: 3, MAX: 6 }[S.ic.value]; // improved climb: V2 mayor (aprox.)
@@ -710,6 +752,7 @@ function takeoffScreen(flight, settings) {
       ATM: atm, // FULL usa el mismo flap que ATM (el que se pone en el avión); con un rating reducido, FULL = ese derate a la OAT real, sin temperatura asumida
       FULL: ['TO-1', 'TO-2'].includes(S.rtg.value) ? both(S.rtg.value, true, atm.flap) : both('FULL', false, atm.flap),
     };
+    calculatedFlag = true; saveCurrent(true);
     show();
   };
   // Pinta el resultado del modo elegido (FULL o ATM) con los datos del último cálculo; no recalcula
@@ -794,8 +837,8 @@ function takeoffScreen(flight, settings) {
   // Despegue: no se calcula (ni avisa) mientras se escribe; solo al pulsar CALC. Al cambiar un dato se borra el resultado anterior.
   const hint = () => h('div', { class: 'opt-empty' }, T('Pulsa CALC para calcular.', 'Press CALC to calculate.'));
   let calcEl = null; // botón CALC: resaltado mientras hay datos sin calcular
-  const clearRes = () => { calcEl?.classList.add('stale'); clear(res); clear(notes); I.w.classList.remove('bad'); I.cg.classList.remove('bad'); res.append(hint()); last = null; };
-  const onAny = () => { updWind(); clearRes(); };
+  const clearRes = () => { calcEl?.classList.add('stale'); clear(res); clear(notes); I.w.classList.remove('bad'); I.cg.classList.remove('bad'); res.append(hint()); last = null; calculatedFlag = false; };
+  const onAny = () => { updWind(); if (restoring) return; clearRes(); saveCurrent(false); };
   [...Object.values(I), ...Object.values(S)].forEach((el) => { el.addEventListener('input', onAny); el.addEventListener('change', onAny); });
   icaoNow = airportField(planIcao, I, onAny, (blank) => { I.rwy.value = blank ? '' : planRwy; I.tora.value = blank ? '' : planTora; I.elev.value = blank ? '' : planElev; I.slope.value = 0; I.cwy.value = 0; I.swy.value = 0; refreshRunway(); });
   const icao = () => icaoNow();
@@ -807,7 +850,7 @@ function takeoffScreen(flight, settings) {
   const cgCell = cell(I.cg, '%'); cgCell.classList.add('pct'); // el % va dentro de la casilla, igual que las demás unidades
   const slotV = { eosid: h('div', { class: 'opt-slot-v', role: 'textbox', 'aria-readonly': 'true' }), nadp: h('div', { class: 'opt-slot-v', role: 'textbox', 'aria-readonly': 'true' }) };
   const slot = (title, tag) => h('div', { class: 'opt-slot', 'aria-label': title }, h('div', { class: 'opt-slot-h' }, h('small', {}, title), h('em', {}, tag)), slotV[tag.toLowerCase()]);
-  const toggle = h('div', { class: 'opt-toggle' }, ['FULL', 'ATM'].map((m) => h('button', { type: 'button', 'aria-pressed': String(m === tmode), dataset: { m }, onClick: () => { tmode = m; [...toggle.children].forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.m === m))); show(); } }, m)));
+  const toggle = h('div', { class: 'opt-toggle' }, ['FULL', 'ATM'].map((m) => h('button', { type: 'button', 'aria-pressed': String(m === tmode), dataset: { m }, onClick: () => { tmode = m; [...toggle.children].forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.m === m))); show(); saveCurrent(); } }, m)));
   const col3 = h('div', { class: 'opt-col opt-side' },
     h('div', { class: 'opt-tw' }, h('span', { class: 'opt-l' }, T('Peso de despegue:', 'Takeoff Weight:')), cell(I.w, u.toUpperCase()), h('span', { class: 'opt-l' }, 'CG:'), cgCell),
     slot('ENGINE FAILURE PROCEDURE', 'EOSID'),
@@ -817,12 +860,28 @@ function takeoffScreen(flight, settings) {
   I.rwy.addEventListener('input', updProc); S.intx.addEventListener('change', updProc); I.arpt.addEventListener('input', updProc);
   procOff?.(); procOff = onProcedureDb(updProc);
   refreshRunway(); updProc();
+  let restoreComplete = true;
+  if (saved) {
+    restoring = true;
+    try {
+      if (saved.inputs.arpt) I.arpt.value = saved.inputs.arpt;
+      if (saved.inputs.rwy) I.rwy.value = saved.inputs.rwy;
+      refreshRunway();
+      restoreComplete = applySavedSelects(S, saved);
+      applySavedInputs(I, saved, dbAirport() ? ['arpt', 'rwy', 'tora', 'elev', 'cwy', 'swy', 'slope'] : ['arpt', 'rwy'], u);
+      if (saved.extra.tmode === 'FULL' || saved.extra.tmode === 'ATM') tmode = saved.extra.tmode;
+      [...toggle.children].forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.m === tmode)));
+      updProc();
+    } finally { restoring = false; }
+  }
+  const wantCalc = !!saved?.calculated && restoreComplete;
   updWind(); clearRes();
   const screen = shell(flight, 'takeoff', [col1, col2, col3], res, {
     calc: () => calc(),
     metar: () => metarInto(icao(), I, onAny),
   });
-  calcEl = screen.querySelector('.opt-calcbtn'); calcEl.classList.add('stale');
+  calcEl = screen.querySelector('.opt-calcbtn');
+  if (wantCalc) calc(); else calcEl.classList.add('stale');
   const pf = peekPerfPrefill(); // aeropuerto, pista y tiempo que deja Flight → Pistas
   if (pf?.kind === 'takeoff' && pf.icao) {
     I.arpt.value = pf.icao; I.arpt.dispatchEvent(new Event('change'));
@@ -834,6 +893,8 @@ function takeoffScreen(flight, settings) {
 
 // ───── Aterrizaje (despacho / en ruta) ─────
 function landingScreen(flight, settings, enroute) {
+  const kind = enroute ? 'enroute' : 'dispatch';
+  const saved = savedPerfFor(flight, kind);
   const o = flight?.ofp;
   const u = settings.weight;
   const lr = o?.tlr?.landing;
@@ -870,20 +931,23 @@ function landingScreen(flight, settings, enroute) {
   let last = null;
   let showRwy = true; // el botón Rwy Graphic muestra u oculta el gráfico de la pista
   let selAb = null; // autofreno seleccionado en la tabla; si no hay, manda el recomendado
+  let restoring = false, calculatedFlag = false;
+  const saveCurrent = (flag = calculatedFlag) => savePerf(flight, kind, I, S, flag, { selAb, showRwy }, u);
   const hint = () => h('div', { class: 'opt-empty' }, T('Pulsa CALC para calcular.', 'Press CALC to calculate.'));
   let calcEl = null; // botón CALC: resaltado mientras hay datos sin calcular
-  const clearRes = () => { calcEl?.classList.add('stale'); clear(res); clear(notes); res.append(hint()); last = null; };
+  const clearRes = () => { calcEl?.classList.add('stale'); clear(res); clear(notes); res.append(hint()); last = null; calculatedFlag = false; };
   const calc = () => {
     calcEl?.classList.remove('stale');
     clear(res); clear(notes);
     const w = val(I.w), elev = val(I.elev), lda = val(I.lda), qv = qnhHpa(val(I.qnh)), oat = oatC(val(I.oat));
     if (!ok(w, elev, lda, qv)) {
       const miss = [[w, T('peso', 'weight')], [elev, T('elevación', 'elevation')], [lda, 'LDA'], [qv, 'QNH']].filter(([v]) => !ok(v)).map(([, n]) => n);
-      res.append(h('div', { class: 'opt-empty' }, `${T('Falta', 'Missing')}: ${miss.join(', ')}. ${T('Elige aeropuerto y pista de la base de datos o escribe elevación y LDA, y rellena viento, OAT y QNH.', 'Choose an airport and runway from the database or enter elevation and LDA, and fill in wind, OAT and QNH.')}`)); return; }
+      calculatedFlag = false; saveCurrent(false); res.append(h('div', { class: 'opt-empty' }, `${T('Falta', 'Missing')}: ${miss.join(', ')}. ${T('Elige aeropuerto y pista de la base de datos o escribe elevación y LDA, y rellena viento, OAT y QNH.', 'Choose an airport and runway from the database or enter elevation and LDA, and fill in wind, OAT and QNH.')}`)); return; }
     const wKg = u === 'lb' ? C.conv.lbToKg(w) : w;
     const r = computeLanding({ wKg, flap: S.flap.value === 'OPT' ? 'OPT' : Number(S.flap.value), qnh: qv, elevFt: elev, ldaM: lda, oat: ok(oat) ? oat : 15, cond: S.cond.value, rwy: I.rwy.value, wd: wndKt(I.wind).dir, ws: wndKt(I.wind).spd, wg: wndKt(I.wind).gust, enroute, slope: val(I.slope) || 0, fcom: getFcom(), rev: S.rev.value === 'BOTH' ? undefined : 0, brakes: S.brks.value === '2INOP' ? 2 : S.brks.value === '1INOP' ? 3 : 4, cat: S.cat.value, nnc: S.nnc.value === 'NONE' ? null : S.nnc.value, macgReq: S.macg.value === 'IGNORE' ? null : Number(S.macg.value), ac: S.ac.value, ai: S.ai.value });
     I.vrefAdd.value = r.vrefAdd;
     last = { r };
+    calculatedFlag = true; saveCurrent(true);
     const ldgTable = (title, cols, rows) => h('div', { class: 'opt-ldg' },
       h('h3', {}, title),
       h('table', {}, h('thead', {}, h('tr', {}, ...cols.map((c) => h('th', {}, c)))),
@@ -910,7 +974,7 @@ function landingScreen(flight, settings, enroute) {
     const diag = landingDiagram({ ...r, ab: sel }, { lda, rwy: I.rwy.value, exits, night, phaseLabel, recAb: r.ab, dthr: dthrL, hdg: RWY?.[icaoNow()]?.[I.rwy.value]?.hdg || null });
     diag.style.display = showRwy ? '' : 'none';
     const rwyBtn = h('button', { class: 'opt-btn', 'aria-pressed': showRwy ? 'true' : 'false' }, 'Rwy Graphic');
-    rwyBtn.addEventListener('click', () => { showRwy = !showRwy; rwyBtn.setAttribute('aria-pressed', showRwy ? 'true' : 'false'); diag.style.display = showRwy ? '' : 'none'; });
+    rwyBtn.addEventListener('click', () => { showRwy = !showRwy; rwyBtn.setAttribute('aria-pressed', showRwy ? 'true' : 'false'); diag.style.display = showRwy ? '' : 'none'; saveCurrent(); });
     res.append(
       h('div', { class: 'opt-res-title' },
         h('span', {}, `${enroute ? 'Enroute' : 'Dispatch'} Landing Data for ${fmtNum(w)} ${u.toUpperCase()}`),
@@ -964,7 +1028,7 @@ function landingScreen(flight, settings, enroute) {
   rwySel.addEventListener('change', () => { I.rwy.value = rwySel.value; I.rwy.dispatchEvent(new Event('input')); });
   const windSubEl = subEl(), oatSub = subEl(), qnhSub = subEl();
   const updWind = () => { const hdg = C.runwayHeading(I.rwy.value); const w = wndKt(I.wind); windSubEl.textContent = hdg !== null && ok(w.dir, w.spd) ? windSub(C.windComponents(w.dir, w.spd, hdg), true, w.gust) : ''; updSubs(I, oatSub, qnhSub); };
-  const onAny = () => { updWind(); clearRes(); };
+  const onAny = () => { updWind(); if (restoring) return; clearRes(); saveCurrent(false); };
   [...Object.values(I), ...Object.values(S)].forEach((el) => { el.addEventListener('input', onAny); el.addEventListener('change', onAny); });
   icaoNow = airportField(planIcao, I, onAny, (blank) => { I.rwy.value = blank ? '' : planRwy; I.lda.value = blank ? '' : planLda; I.elev.value = blank ? '' : planElev; I.slope.value = 0; applyDbL(); });
   const icao = () => icaoNow();
@@ -978,12 +1042,26 @@ function landingScreen(flight, settings, enroute) {
     if (pf.rwy) I.rwy.value = pf.rwy;
     fillWx(I, pf);
   }
-  applyDbL();
+  let restoreComplete = true;
+  if (saved) {
+    restoring = true;
+    try {
+      if (saved.inputs.arpt) I.arpt.value = saved.inputs.arpt;
+      if (saved.inputs.rwy) I.rwy.value = saved.inputs.rwy;
+      applyDbL();
+      restoreComplete = applySavedSelects(S, saved);
+      applySavedInputs(I, saved, dbAirport() ? ['arpt', 'rwy', 'lda', 'elev', 'slope'] : ['arpt', 'rwy'], u);
+      if (typeof saved.extra.selAb === 'string') selAb = saved.extra.selAb;
+      if (typeof saved.extra.showRwy === 'boolean') showRwy = saved.extra.showRwy;
+    } finally { restoring = false; }
+  } else { applyDbL(); if (pf?.kind === kind && pf.icao) saveCurrent(false); }
+  const wantCalc = !!saved?.calculated && restoreComplete;
   updWind(); clearRes();
   const screen = shell(flight, 'landing', [col1, col2, col3], res, {
     calc: () => calc(),
     metar: () => metarInto(icao(), I, onAny),
   });
-  calcEl = screen.querySelector('.opt-calcbtn'); calcEl.classList.add('stale');
+  calcEl = screen.querySelector('.opt-calcbtn');
+  if (wantCalc) calc(); else calcEl.classList.add('stale');
   return h('div', {}, screen, notes);
 }

@@ -1,4 +1,5 @@
 import { isDesktopDevice } from './device.js';
+import { normalizePerf } from './perfstate.js';
 // Estado de la app + persistencia en localStorage (siempre protegida con try/catch:
 // puede estar bloqueado o vacío en ventanas privadas).
 
@@ -30,6 +31,7 @@ const DEFAULTS = {
   signs: {},                // { [flightKey|plan]: { at, name, img } } firmas del briefing
   rwyPick: {},              // { [flightKey|plan]: { [icao]: pista } } pista que el piloto elige en Pistas
   acars: [],                // bandeja ACARS: mensajes de compañía (hoja de carga al acabar el embarque…)
+  perf: { active: 'takeoff', screens: {} }, // Performance: últimas entradas por vuelo/pestaña y si estaba calculado
   demo: false,
 };
 
@@ -51,6 +53,7 @@ const state = {
   signs: saved.signs || {},
   rwyPick: saved.rwyPick || {},
   acars: Array.isArray(saved.acars) ? saved.acars : [],
+  perf: normalizePerf(saved.perf),
   demo: !!saved.demo,
   pilot: null,        // no se persiste (se vuelve a pedir a vAMSYS)
   bookings: [],       // idem
@@ -63,8 +66,8 @@ function flush() {
   clearTimeout(pending);
   pending = null;
   try {
-    const { settings, flight, checklist, cgLimits, signs, rwyPick, acars, demo } = state;
-    localStorage.setItem(KEY, JSON.stringify({ settings, flight, checklist, cgLimits, signs, rwyPick, acars, demo }));
+    const { settings, flight, checklist, cgLimits, signs, rwyPick, acars, perf, demo } = state;
+    localStorage.setItem(KEY, JSON.stringify({ settings, flight, checklist, cgLimits, signs, rwyPick, acars, perf, demo }));
   } catch { /* sin almacenamiento: la app sigue funcionando en memoria */ }
 }
 
