@@ -611,7 +611,7 @@ function takeoffScreen(flight, settings) {
   const I = {
     rwy: inp(tlr?.planned || o?.origin?.rwy || '', { upper: true, ph: '36L', w: '5.2em' }), elev: inp(round(o?.origin?.elevFt), { type: 'number', w: '6em' }),
     tora: inp(round(pr?.lengthFt ? C.conv.ftToM(pr.lengthFt) : ''), { type: 'number', w: '6em' }),
-    wind: inp('', { ph: 'HHH/SSGgg', max: 13, upper: true }), oat: inp('', { type: 'number' }), qnh: inp('', { type: 'number' }),
+    wind: inp('', { ph: 'HHH/SSgg', max: 13, upper: true }), oat: inp('', { type: 'number' }), qnh: inp('', { type: 'number' }),
     cg: inp('', { type: 'number' }), w: inp(weightIn(o?.weights?.tow ?? (o?.weights?.zfw && o?.fuel?.takeoff ? o.weights.zfw + o.fuel.takeoff : null), o?.units || 'kg', u), { type: 'number' }),
     cwy: inp(0, { type: 'number', w: '6em' }), swy: inp(0, { type: 'number', w: '6em' }), slope: inp(0, { type: 'number', w: '6em' }),
   };
@@ -833,7 +833,7 @@ function landingScreen(flight, settings, enroute) {
   const I = {
     rwy: inp(lr?.planned || o?.destination?.rwy || '', { upper: true, ph: '32L', w: '5.2em' }), elev: inp(round(o?.destination?.elevFt), { type: 'number', w: '6em' }),
     lda: inp(round(pr?.lengthFt ? C.conv.ftToM(pr.lengthFt) : ''), { type: 'number', w: '6em' }),
-    wind: inp('', { ph: 'HHH/SSGgg', max: 13, upper: true }), oat: inp('', { type: 'number' }), qnh: inp('', { type: 'number' }),
+    wind: inp('', { ph: 'HHH/SSgg', max: 13, upper: true }), oat: inp('', { type: 'number' }), qnh: inp('', { type: 'number' }),
     w: inp(weightIn(o?.weights?.ldw ?? null, o?.units || 'kg', u), { type: 'number' }), slope: inp(0, { type: 'number', w: '6em' }),
     vrefAdd: inp('5', { type: 'number' }),
   };
