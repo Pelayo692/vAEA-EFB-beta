@@ -342,8 +342,8 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '', recAb 
   // silueta única del pavimento: la pista con un conector perpendicular de entronques curvos por cada salida con lado conocido
   // entronques recortados a los extremos de la pista: una salida junto a la cabecera no debe pasarse del pavimento
   const cl = (v) => Math.max(X0, Math.min(endX + 14, v));
-  const lobeUp = (x0) => `L ${cl(x0 - 36)} ${Y} C ${cl(x0 - 15)} ${Y}, ${cl(x0 - 12)} ${Y - 15}, ${cl(x0 - 12)} ${Y - 42} L ${cl(x0 + 14)} ${Y - 42} C ${cl(x0 + 14)} ${Y - 15}, ${cl(x0 + 17)} ${Y}, ${cl(x0 + 36)} ${Y}`;
-  const lobeDown = (x0) => `L ${cl(x0 + 36)} ${Y + H} C ${cl(x0 + 17)} ${Y + H}, ${cl(x0 + 14)} ${Y + H + 15}, ${cl(x0 + 14)} ${Y + H + 42} L ${cl(x0 - 12)} ${Y + H + 42} C ${cl(x0 - 12)} ${Y + H + 15}, ${cl(x0 - 15)} ${Y + H}, ${cl(x0 - 36)} ${Y + H}`;
+  const lobeUp = (x0) => x0 + 36 > endX ? `L ${cl(x0 - 36)} ${Y} C ${cl(x0 - 15)} ${Y}, ${cl(x0 - 12)} ${Y - 15}, ${cl(x0 - 12)} ${Y - 42} L ${cl(x0 + 14)} ${Y - 42} L ${cl(x0 + 14)} ${Y}` : `L ${cl(x0 - 36)} ${Y} C ${cl(x0 - 15)} ${Y}, ${cl(x0 - 12)} ${Y - 15}, ${cl(x0 - 12)} ${Y - 42} L ${cl(x0 + 14)} ${Y - 42} C ${cl(x0 + 14)} ${Y - 15}, ${cl(x0 + 17)} ${Y}, ${cl(x0 + 36)} ${Y}`;
+  const lobeDown = (x0) => x0 + 36 > endX ? `L ${cl(x0 + 14)} ${Y + H} L ${cl(x0 + 14)} ${Y + H + 42} L ${cl(x0 - 12)} ${Y + H + 42} C ${cl(x0 - 12)} ${Y + H + 15}, ${cl(x0 - 15)} ${Y + H}, ${cl(x0 - 36)} ${Y + H}` : `L ${cl(x0 + 36)} ${Y + H} C ${cl(x0 + 17)} ${Y + H}, ${cl(x0 + 14)} ${Y + H + 15}, ${cl(x0 + 14)} ${Y + H + 42} L ${cl(x0 - 12)} ${Y + H + 42} C ${cl(x0 - 12)} ${Y + H + 15}, ${cl(x0 - 15)} ${Y + H}, ${cl(x0 - 36)} ${Y + H}`;
   let pave = `M ${X0} ${Y}`;
   for (const g of above) pave += lobeUp(sx(g.dist));
   pave += `L ${endX} ${Y} L ${endX} ${Y + H}`;
