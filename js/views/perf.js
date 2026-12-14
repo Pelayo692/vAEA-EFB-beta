@@ -341,13 +341,13 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '', recAb 
   const svgH = rowsBelow ? Y + H + belowBase + (rowsBelow - 1) * 34 + 39 : Y + H + 36;
   // silueta única del pavimento: la pista con un conector perpendicular de entronques curvos por cada salida con lado conocido
   // entronques recortados a los extremos de la pista: una salida junto a la cabecera no debe pasarse del pavimento
-  const cl = (v) => Math.max(X0, Math.min(endX, v));
+  const cl = (v) => Math.max(X0, Math.min(endX + 16, v));
   const lobeUp = (x0) => `L ${cl(x0 - 36)} ${Y} C ${cl(x0 - 15)} ${Y}, ${cl(x0 - 12)} ${Y - 15}, ${cl(x0 - 12)} ${Y - 42} L ${cl(x0 + 14)} ${Y - 42} C ${cl(x0 + 14)} ${Y - 15}, ${cl(x0 + 17)} ${Y}, ${cl(x0 + 36)} ${Y}`;
   const lobeDown = (x0) => `L ${cl(x0 + 36)} ${Y + H} C ${cl(x0 + 17)} ${Y + H}, ${cl(x0 + 14)} ${Y + H + 15}, ${cl(x0 + 14)} ${Y + H + 42} L ${cl(x0 - 12)} ${Y + H + 42} C ${cl(x0 - 12)} ${Y + H + 15}, ${cl(x0 - 15)} ${Y + H}, ${cl(x0 - 36)} ${Y + H}`;
   let pave = `M ${X0} ${Y}`;
-  for (const g of above) pave += lobeUp(Math.min(sx(g.dist), endX - 20));
+  for (const g of above) pave += lobeUp(sx(g.dist));
   pave += `L ${endX} ${Y} L ${endX} ${Y + H}`;
-  for (const g of below.filter((x) => x.side === 'R').sort((a, b) => b.dist - a.dist)) pave += lobeDown(Math.min(sx(g.dist), endX - 20));
+  for (const g of below.filter((x) => x.side === 'R').sort((a, b) => b.dist - a.dist)) pave += lobeDown(sx(g.dist));
   pave += `L ${X0} ${Y + H} Z`;
   // bocas de salida en cada borde: ahí se interrumpe la línea de borde de la pista
   const mouths = { L: [], R: [] };
@@ -414,7 +414,7 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '', recAb 
     + `<text transform="translate(${endX - 26} ${Y + H / 2}) rotate(-90)" fill="#fff" font-size="14" font-weight="800" letter-spacing="1" text-anchor="middle" opacity="${(0.92 * pal.mark).toFixed(2)}">${esc(recipRwy(rwyNum))}</text>`;
   // el tramo de frenada recomendado, ligeramente teñido
   const recLane = r.list.find((x) => x.ab === r.ab);
-  const overlay = recLane ? `<rect x="${TX}" y="${Y}" width="${Math.max(0, sx(recLane.real) - TX)}" height="${H}" fill="${AB_COLOR[r.ab]}" opacity=".08"/>` : '';
+  const overlay = '';
   // carriles de frenada: uno por autofreno, del umbral a su parada real; el recomendado, con el avión
   // parada de cada autofreno: triangulito sobre la pista señalando el punto, con guía casi invisible
   const lanes = r.list.map((x) => {
@@ -440,7 +440,7 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '', recAb 
     + `<text x="${g.labelX}" y="${yDist}" fill="#d8d7cc" font-size="9.5" text-anchor="middle">${esc(g.distText)}</text>`;
   const sided = [...above, ...below].filter((g) => g.side);
   const taxiMarks = sided.map((g) => {
-    const x0 = Math.min(sx(g.dist), endX - 20), up = g.side === 'L', s = up ? -1 : 1, edgeY = up ? Y : Y + H;
+    const x0 = sx(g.dist), up = g.side === 'L', s = up ? -1 : 1, edgeY = up ? Y : Y + H;
     // la línea amarilla viene por la central de la pista y gira en un arco amplio de 90°, como en la foto:
     // tangente a la pista al empezar y perpendicular al salir por el eje del conector
     const R = 32, cy = Y + H / 2;
@@ -463,7 +463,7 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '', recAb 
     ];
     for (const sd of sides) {
       if (sd.omit) continue;
-      for (const off of [2.2, 4.6]) {
+      for (const off of [0.8, 2.6]) {
         const o = off * sd.inn;
         if (sd.flush) edge += `<path d="M ${sd.fx + o} ${edgeY + s * 2} L ${sd.fx + o} ${edgeY + s * 42}" fill="none" stroke="#d4af37" stroke-width="1.1" opacity=".85"/>`;
         else {
@@ -539,7 +539,7 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '', recAb 
       for (const o of [17, 26, 35]) lights += dot(x0 + 1, edgeY + s * o, '#2ee66b', 1.1);
     }
     const px = sx(aimDist); // PAPI alineado con el aiming point
-    ['#ff4d4d', '#ff4d4d', '#ffffff', '#ffffff'].forEach((c, i) => { lights += dot(px, Y - 9 - i * 6, c, 2.1); });
+    ['#ff4d4d', '#ff4d4d', '#ffffff', '#ffffff'].forEach((c, i) => { lights += dot(px, Y - 9 - i * 6, c, 2.1) + dot(px, Y + H + 9 + i * 6, c, 2.1); });
   }
   const aboveSvg = above.map((g) => (g.row || g.shifted
     ? `<line x1="${g.labelX}" y1="${Y - 45 - g.row * 34}" x2="${sx(g.dist) + 1}" y2="${Y - 42}" stroke="#d8d7cc" stroke-width="1" opacity=".35"/>`
@@ -555,6 +555,12 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '', recAb 
     return ghost + `<line x1="${x0}" y1="${Y + H + 34}" x2="${x0}" y2="${yId - 11}" stroke="#d8d7cc" stroke-width="1.2" opacity=".5"/>`
       + exitLabel(g, yId, yId + 13);
   }).join('');
+
+  const endExt = sided.filter((g) => g.dist >= lda - 60).map((g) => {
+    const up = g.side === 'L', s = up ? -1 : 1, edgeY = up ? Y : Y + H;
+    const farY = up ? Y + H : Y;
+    return `<path d="M ${endX} ${farY} L ${sx(g.dist) + 6} ${farY} Q ${sx(g.dist) + 16} ${farY} ${sx(g.dist) + 16} ${farY + (up ? -10 : 10)} L ${sx(g.dist) + 16} ${edgeY + s * 42} L ${sx(g.dist) - 14} ${edgeY + s * 42} L ${sx(g.dist) - 14} ${edgeY} L ${endX} ${edgeY} Z" fill="url(#vaeaAsphGrad)"/>`;
+  }).join('');
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 ${svgH}" role="img" aria-label="${T('Gráfico de pista de aterrizaje', 'Landing runway graphic')}">
     <defs>
       <linearGradient id="vaeaGrassGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${pal.grass[0]}"/><stop offset="1" stop-color="${pal.grass[1]}"/></linearGradient>
@@ -563,9 +569,9 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '', recAb 
       <clipPath id="vaeaPaveClip"><path d="${pave}"/></clipPath>
     </defs>
     <path d="${pave}" fill="#000" opacity=".28" transform="translate(0 3)"/>
-    <path d="${pave}" fill="url(#vaeaConcGrad)"/>
+    <path d="${pave}" fill="url(#vaeaAsphGrad)"/>
     <rect x="${X0}" y="${Y}" width="${endX - X0}" height="${H}" fill="url(#vaeaAsphGrad)"/>
-    ${overlay}<g opacity="${pal.mark}">${edgeLine(Y, 'L')}${edgeLine(Y + H, 'R')}${chevrons}${keys}${tdz}${center}${taxiMarks}</g>
+    ${overlay}${endExt}<g opacity="${pal.mark}">${edgeLine(Y, 'L')}${edgeLine(Y + H, 'R')}${chevrons}${keys}${tdz}${center}${taxiMarks}</g>
     ${lights}${lanes}${designators}${legend}${aboveSvg}${belowSvg}
   </svg>`;
   return h('div', { class: 'opt-diag', style: 'background:transparent;border:0;text-align:center' },
