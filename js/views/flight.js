@@ -17,6 +17,7 @@ import { lang } from '../i18n.js';
 import { inSim } from '../device.js';
 import { ofpTab } from '../ofpview.js';
 import { xwLimit, xwState, tailState, phaseOf, condFromWx, windFlags } from '../windlimits.js';
+import { perfilTab } from './flight-perfil.js';
 
 const PLANE = 'M12 2c.8 0 1.5.7 1.5 1.5V9l8 4.5v2l-8-2V18l2 1.5V21l-3.5-1L8.5 21v-1.5l2-1.5v-4.5l-8 2v-2l8-4.5V3.5C10.5 2.7 11.2 2 12 2z';
 
@@ -295,6 +296,14 @@ export function mount(root, ctx) {
           tipEl(i))) : h('span', { class: 'muted' }, live?.netOk === false ? 'No se pudo leer VATSIM' : 'Sin ATC conectado')));
     });
     return h('section', { class: 'fl-atc' }, h('div', { class: 'fl-sec-h' }, h('b', {}, 'VATSIM en vivo'), h('small', {}, live?.at ? `Actualizado ${ago(live.at)}` : 'Cargando…')), ...body);
+  }
+
+  /** Perfil: el vuelo de lado, con el deslizador antes de salir y la posición y el combustible reales en vuelo. */
+  function tabPerfil(flight) {
+    refs.pv = perfilTab({ flight, route, telemetry, live, aps: airportsOf(flight), wxCard, rwyInfo, tailOf, offMs: flightTimes(),
+      progress: (d) => (route?.pts?.length > 1 ? progress(route, d.lat, d.lon) : null),
+      metarRaw: (ap) => live?.metars?.[ap.icao] || ap.a?.metar || '' });
+    return refs.pv.el;
   }
 
   function tabResumen(flight) {
@@ -1248,21 +1257,22 @@ export function mount(root, ctx) {
       refs.rows?.[p.nextIdx]?.scrollIntoView?.({ block: 'nearest' });
     }
     paintNext();
+    if (refs.pv) { if (refs.pv.mode !== 'none' && (refs.pv.isLive() ? 'live' : 'plan') !== refs.pv.mode) { paintTab(); return; } refs.pv.update(); }
     if (refs.profPlane && refs.profX) {
       if (p && on && d.altFt !== null && d.altFt !== undefined) { refs.profPlane.style.display = ''; refs.profPlane.setAttribute('transform', `translate(${refs.profX(p.along).toFixed(1)} ${refs.profY(Math.max(0, d.altFt)).toFixed(1)})`); }
       else refs.profPlane.style.display = 'none';
     }
   }
 
-  const TABS = [['resumen', 'Resumen'], ['horarios', 'Horarios'], ['plan', 'Plan'], ['enruta', 'En ruta'], ['pistas', 'Pistas'], ['tiempo', 'Meteorología'], ['ofp', 'OFP'], ['briefing', 'Briefing']];
+  const TABS = [['resumen', 'Resumen'], ['perfil', 'Perfil'], ['horarios', 'Horarios'], ['plan', 'Plan'], ['enruta', 'En ruta'], ['pistas', 'Pistas'], ['tiempo', 'Meteorología'], ['ofp', 'OFP'], ['briefing', 'Briefing']];
 
   function paintTab() {
     const flight = store.get().flight;
     if (!flight || !refs.body) return;
     clear(refs.body);
-    refs.stats = refs.statsPlannedFn = refs.ontime = refs.nowPill = refs.next = refs.profPlane = refs.profX = refs.rows = null;
+    refs.stats = refs.statsPlannedFn = refs.ontime = refs.nowPill = refs.next = refs.profPlane = refs.profX = refs.rows = refs.pv = null;
     lastNext = -1;
-    const builders = { resumen: tabResumen, horarios: tabHorarios, plan: tabPlan, enruta: tabEnRuta, pistas: tabPistas, tiempo: tabTiempo, ofp: tabOfp, briefing: tabBriefing };
+    const builders = { resumen: tabResumen, perfil: tabPerfil, horarios: tabHorarios, plan: tabPlan, enruta: tabEnRuta, pistas: tabPistas, tiempo: tabTiempo, ofp: tabOfp, briefing: tabBriefing };
     refs.body.append((builders[tabSel] || tabResumen)(flight));
     updateLive();
   }
@@ -1276,7 +1286,7 @@ export function mount(root, ctx) {
     if (!alive || key !== airportsOf(store.get().flight || flight).map((a) => a.icao).join(',')) return;
     live = res;
     // Solo se repinta lo que depende de estos datos; no hace falta si el piloto está en una pestaña que no los usa.
-    if (['resumen', 'pistas', 'tiempo', 'briefing'].includes(tabSel)) paintTab();
+    if (['resumen', 'perfil', 'pistas', 'tiempo', 'briefing'].includes(tabSel)) paintTab();
   }
 
   function render() {
