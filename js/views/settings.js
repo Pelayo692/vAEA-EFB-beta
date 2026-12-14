@@ -112,7 +112,7 @@ export function mount(root, ctx) {
       if (logged) loadCode(false);
       return panel('AEA Connect', h('div', { class: 'stack' },
         note('Programa de Windows que lleva la posición de X-Plane 12 o MSFS a la EFB. Se instala una vez y se conecta solo cada vez que abres el simulador.'),
-        h('div', { class: 'row' }, h('a', { class: 'btn primary', href: 'downloads/AEA-Connect-windows.zip', download: '' }, icon('flight', 18), 'Descargar AEA Connect para Windows')),
+        h('div', { class: 'row' }, h('a', { class: 'btn primary', href: 'downloads/AEA-Connect-windows.zip', download: 'AEA-Connect-windows.zip', target: '_blank', rel: 'noopener' }, icon('flight', 18), 'Descargar AEA Connect para Windows')),
         logged ? h('div', { class: 'stack' },
           field('Tu código de emparejamiento', h('div', { class: 'row' }, codeEl,
             h('button', { class: 'btn', type: 'button', onClick: async () => { try { await navigator.clipboard.writeText(codeEl.textContent); toast('Código copiado'); } catch { /* sin portapapeles */ } } }, 'Copiar'),
