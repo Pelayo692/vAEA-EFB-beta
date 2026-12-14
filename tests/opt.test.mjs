@@ -30,6 +30,8 @@ test('VREF ADD: mitad del viento de cara + incremento de ráfaga, mínimo 5 y m�
   assert.equal(computeLanding({ ...base, wd: 320, ws: 8, wg: 15 }).vrefAdd, 11); // 4 + 7
   assert.equal(computeLanding({ ...base, wd: 320, ws: 30, wg: 45 }).vrefAdd, 15); // tope
   assert.equal(computeLanding({ ...base, wd: 140, ws: 10 }).vrefAdd, 5); // viento de cola: mínimo
+  assert.equal(computeLanding({ ...base, rwy: '24R', wd: 140, ws: 13, wg: 23 }).vrefAdd, 5); // ráfaga de cola/cruzada (EDDB 24R): no suma
+  assert.equal(computeLanding({ ...base, wd: 260, ws: 13, wg: 23 }).vrefAdd, 13); // con viento de cara, la ráfaga suma entera aunque venga en ángulo
 });
 test('aterrizaje: pista corta no cabe', () => {
   assert.equal(computeLanding({ wKg: 65000, flap: 30, qnh: 1013.25, elevFt: 0, ldaM: 1400, cond: 'wet' }).fits, false);

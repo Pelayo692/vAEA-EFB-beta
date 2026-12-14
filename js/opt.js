@@ -261,8 +261,9 @@ export function computeLanding(i) {
   const headEff = wind.head >= 0 ? wind.head * 0.5 : wind.head * 1.5; // viento factorizado de despacho: cara al 50 %, cola al 150 %
   const pa0 = dd.pa;
   const L = fcom?.landing || null; // tablas del FPPM; sin ellas, modelo aproximado
-  const gust = Number.isFinite(wg) && Number.isFinite(ws) && wg > ws ? wg - ws : 0;
-  const add = Math.round(clamp(Math.max(0, wind.head) / 2 + gust, 5, 15)); // VREF ADD: media del viento de cara + incremento de ráfaga, mínimo 5 y máximo 15
+  // Ráfaga entera si hay viento de cara; si es de cola o cruzada sin cara, no suma velocidad
+  const gustInc = wind.head > 0 && Number.isFinite(wg) && Number.isFinite(ws) && wg > ws ? wg - ws : 0;
+  const add = Math.round(clamp(wind.head / 2 + gustInc, 5, 15)); // VREF ADD: media del viento de cara + incremento entero de ráfaga, mínimo 5 y máximo 15
   const k = enroute ? 1.15 : cc.k; // factor de despacho aproximado (solo sin tablas)
   const devC = (Number.isFinite(oat) ? oat : 15) - isaTempC(pa0);
   const vrefTot = add; // velocidad por encima de la Vref de tabla: el VREF ADD ya incluye el mínimo de 5, no se suma otro 5
