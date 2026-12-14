@@ -249,7 +249,7 @@ export function computeLanding(i) {
   const softestAt = (f) => ['1', '2', '3', 'MAX', 'MANUAL'].findIndex((b) => reqOf(b, f) <= ldaEff);
   const s30 = softestAt(30), s40 = softestAt(40);
   const flap = nncCfg ? (nncCfg.flap || nncCfg.vrefBase || 30) : flapIn === 'OPT' || !flapIn
-    ? (((s30 >= 3) && s40 >= 0 && s40 < 3) || (s30 < 0 && reqOf('MANUAL', 40) < reqOf('MANUAL', 30)) ? 40 : 30) : flapIn;
+    ? (((s30 >= 3) && s40 >= 0 && s40 < s30 && s40 <= 3) || (s30 < 0 && reqOf('MANUAL', 40) < reqOf('MANUAL', 30)) ? 40 : 30) : flapIn;
   const v40 = vref40(wKg), vrefTab = fcom?.vref?.(flap, wKg) ?? ({ 15: v40 + 15, 30: v40 + 5, 40: v40 }[flap] ?? v40 + 5);
   const vref = (nncCfg ? (fcom?.vref?.(nncCfg.vrefBase || flap, wKg) ?? vrefTab) + (nncCfg.vrefAdd || 0) : vrefTab) + Math.max(5, vrefAdd); // VREF ADD: 5 por defecto y mínimo 5
   const placard = { 15: 200, 30: 175, 40: 162 }[flap] ?? 175;
