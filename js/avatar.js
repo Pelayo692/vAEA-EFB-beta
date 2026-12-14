@@ -26,7 +26,8 @@ export async function setAvatar(file) {
     const side = Math.min(img.naturalWidth, img.naturalHeight);
     const c = document.createElement('canvas'); c.width = c.height = 320;
     c.getContext('2d').drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, 320, 320);
-    commit(c.toDataURL('image/jpeg', 0.88));
+    const webp = c.toDataURL('image/webp', 0.88);
+    commit(webp.startsWith('data:image/webp') ? webp : c.toDataURL('image/jpeg', 0.88));
   } finally { URL.revokeObjectURL(url); }
 }
 

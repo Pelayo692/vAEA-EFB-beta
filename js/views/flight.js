@@ -1319,7 +1319,7 @@ export function mount(root, ctx) {
   render();
   const offStore = store.subscribe((_s, keys) => { if (keys.includes('flight') || keys.includes('bookings') || keys.includes('settings') || keys.includes('sb')) render(); });
   const offTel = telemetry.subscribe(() => updateLive());
-  const tick = setInterval(() => { if (store.get().flight) updateLive(); }, 30_000);
-  const liveTimer = setInterval(() => loadLive(true), 90_000);
+  const tick = setInterval(() => { if (!document.hidden && store.get().flight) updateLive(); }, 30_000);
+  const liveTimer = setInterval(() => { if (!document.hidden) loadLive(true); }, 90_000);
   return () => { alive = false; offStore(); offTel(); clearInterval(tick); clearInterval(liveTimer); };
 }

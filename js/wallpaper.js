@@ -43,7 +43,7 @@ export function clearWallpaper() { return commit({ kind: 'preset', id: 'aea' });
 export function importWallpaper(w) { if (w && (w.kind === 'preset' || (w.kind === 'image' && typeof w.data === 'string'))) commit(w.kind === 'image' ? { kind: 'image', data: w.data } : { kind: 'preset', id: String(w.id || 'aea') }); }
 export function onWallpaper(fn) { subs.add(fn); return () => subs.delete(fn); }
 
-/** Reduce la foto (lado largo 1920 px, JPEG) para que quepa en el almacenamiento del navegador. */
+/** Reduce la foto (lado largo 1920 px, WebP o JPEG) para que quepa en el almacenamiento del navegador. */
 export async function setImage(file) {
   if (!file || !/^image\//.test(file.type)) throw new Error('Elige un archivo de imagen (JPG, PNG o WebP).');
   const url = URL.createObjectURL(file);
@@ -53,7 +53,8 @@ export async function setImage(file) {
     const c = document.createElement('canvas');
     c.width = Math.max(1, Math.round(img.naturalWidth * scale)); c.height = Math.max(1, Math.round(img.naturalHeight * scale));
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    let data = c.toDataURL('image/jpeg', 0.85);
+    let data = c.toDataURL('image/webp', 0.82);
+    if (!data.startsWith('data:image/webp')) data = c.toDataURL('image/jpeg', 0.85); // navegador sin WebP en canvas
     if (data.length > 2_500_000) data = c.toDataURL('image/jpeg', 0.6);
     const saved = commit({ kind: 'image', data });
     return { saved };

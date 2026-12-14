@@ -152,10 +152,8 @@ export function skyScene({ cond, sun, W = 960, H = 380, seed = 'x', T = (es) => 
         }
       }
     }
-    // dos copias para que el desplazamiento se repita sin cortes
-    const speed = clamp(wspd * 0.5 + 3, 3, 26), dur = Math.round(W / speed), moving = wspd > 0 && drift !== 0;
-    const g = (dx) => svg('g', { transform: dx ? `translate(${dx} 0)` : null }, ...tile.map((t) => t.cloneNode(true)));
-    const mover = svg('g', { class: moving ? 'wk-drift' : '', style: moving ? `--dx:${drift > 0 ? W : -W}px; animation-duration:${dur}s` : '' }, g(0), g(drift > 0 ? -W : W));
+    // nubes estáticas: una sola copia, sin animación continua (hundía los FPS en el tablet del sim)
+    const mover = svg('g', {}, ...tile);
     kids.push(svg('g', { 'clip-path': `url(#${U}K${idx})` }, svg('defs', {}, svg('clipPath', { id: `${U}K${idx}` }, svg('rect', { x: 0, y: -60, width: W, height: yb + 60 + (solid ? 26 : 3) }))), mover));
   });
 

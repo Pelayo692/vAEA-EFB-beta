@@ -578,10 +578,11 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '', recAb 
 
 // ───── diagrama de pista (AE-GO / EO-GO / ACCEL-STOP) ─────
 function diagram(r, { rwy, tora, cwy, swy, cond }) {
-  const eo = r.reqM, ae = Math.round(eo * 0.952), asd = r.tableDist ? eo : Math.round(eo * 0.656 * (1 + (rwycc(cond).tk - 1) * 0.6)); // con las tablas del FPPM la V1 es equilibrada: parar = seguir
+  const { ae, eo, asd } = r.dist; // distancias desequilibradas a la V1 elegida (opt.js)
+  const av = r.avail, over = { ae: ae > av.tora, eo: eo > av.toda, asd: asd > av.asda };
   const total = Math.max(tora + Math.max(cwy, swy), eo, ae, asd) * 1.02, X0 = 46, W = 520;
   const sx = (m) => X0 + (Math.min(m, total) / total) * W;
-  const bar = (y, m, col, label) => `<line x1="${X0}" y1="${y}" x2="${sx(m)}" y2="${y}" stroke="${col}" stroke-width="3"/><line x1="${sx(m)}" y1="${y - 6}" x2="${sx(m)}" y2="${y + 6}" stroke="${col}" stroke-width="2"/><text x="${sx(m) - 6}" y="${y - 5}" fill="${col}" font-size="10" text-anchor="end">${label}</text>`;
+  const bar = (y, m, col, label, bad) => { const c = bad ? '#ff4545' : col; return `<line x1="${X0}" y1="${y}" x2="${sx(m)}" y2="${y}" stroke="${c}" stroke-width="3"/><line x1="${sx(m)}" y1="${y - 6}" x2="${sx(m)}" y2="${y + 6}" stroke="${c}" stroke-width="2"/><text x="${sx(m) - 6}" y="${y - 5}" fill="${c}" font-size="10" font-weight="${bad ? '700' : '400'}" text-anchor="end">${label}</text>`; };
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 96" role="img" aria-label="${T('Diagrama de pista', 'Runway diagram')}">
     <rect x="${X0}" y="10" width="${(tora / total) * W}" height="76" fill="#4a4d52"/>
     ${cwy > 0 ? `<rect x="${sx(tora)}" y="10" width="${(Math.min(cwy, total - tora) / total) * W}" height="76" fill="#2a3a52" opacity=".9"/>` : ''}
@@ -589,15 +590,16 @@ function diagram(r, { rwy, tora, cwy, swy, cond }) {
     <defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="6" fill="#d6b24a"/></pattern></defs>
     <rect x="4" y="10" width="${X0 - 6}" height="76" fill="#d9dde3"/>
     <text transform="translate(30 48) rotate(-90)" fill="#111" font-size="20" font-weight="700" text-anchor="middle">${esc(rwy) || '--'}</text>
-    ${bar(28, ae, '#31d36b', 'AE-GO')}${bar(48, eo, '#f04fd2', 'EO-GO')}${bar(68, asd, '#38c5f2', 'ACCEL-STOP')}
+    ${bar(28, ae, '#31d36b', 'AE-GO', over.ae)}${bar(48, eo, '#f04fd2', 'EO-GO', over.eo)}${bar(68, asd, '#38c5f2', 'ACCEL-STOP', over.asd)}
   </svg>`;
   const m = (v) => `${fmtNum(v)} M`;
   const hw = r.head;
+  const red = (bad) => (bad ? { style: 'color:#ff4545;font-weight:700' } : {});
   return h('div', { class: 'opt-diag', style: 'background:transparent;border:0;text-align:center' },
     h('div', { class: 'opt-dh' },
-      h('div', { class: 'opt-dl' }, h('span', { class: 'g' }, `AE-GO: ${m(ae)}`), h('span', { class: 'm' }, `EO-GO: ${m(eo)}`), h('span', { class: 'c' }, `ACCEL-STOP: ${m(asd)}`)),
-      h('div', { class: 'opt-dm' }, h('span', {}, `TORA: ${m(tora)}`), h('span', {}, `CWY: ${m(cwy)}`), h('span', {}, `SWY: ${m(swy)}`)),
-      h('div', { class: 'opt-dv' }, r.overweight ? T('V1: NO VÁLIDA', 'V1: NOT VALID') : T('V1: EQUILIBRADA', 'V1: BALANCED')),
+      h('div', { class: 'opt-dl' }, h('span', { class: 'g', ...red(over.ae) }, `AE-GO: ${m(ae)}`), h('span', { class: 'm', ...red(over.eo) }, `EO-GO: ${m(eo)}`), h('span', { class: 'c', ...red(over.asd) }, `ACCEL-STOP: ${m(asd)}`)),
+      h('div', { class: 'opt-dm' }, h('span', {}, `TORA: ${m(av.tora)}`), h('span', {}, `TODA: ${m(av.toda)}`), h('span', {}, `ASDA: ${m(av.asda)}`)),
+      h('div', { class: 'opt-dv', ...red(r.noGo || r.overweight) }, r.noGo ? 'NO GO' : r.overweight ? T('V1: NO VÁLIDA', 'V1: NOT VALID') : r.v1Balanced && r.v1 !== r.v1Balanced ? T('V1: DESEQUILIBRADA', 'V1: UNBALANCED') : T('V1: EQUILIBRADA', 'V1: BALANCED')),
       h('div', { class: 'opt-dw' }, h('b', {}, '⚑'), h('span', {}, `${hw >= 0 ? 'HW' : 'TW'} ${Math.abs(Math.round(hw))}`), h('span', {}, `XW ${Math.abs(Math.round(r.cross))}`))),
     h('div', { class: 'opt-dsvg' }, document.importNode(new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement, true)));
 }
@@ -655,7 +657,7 @@ function takeoffScreen(flight, settings) {
       try { const v = await readCg(); if (v !== null && String(v) !== I.cg.value && (I.cg.value === '' || I.cg.value === auto)) { auto = String(v); I.cg.value = auto; I.cg.dispatchEvent(new Event('input', { bubbles: true })); } } catch { /* sin X-Plane: se queda como estaba */ } finally { busy = false; }
     };
     let tickN = 0;
-    const iv = setInterval(tick, 4000); setTimeout(tick, 800);
+    const iv = setInterval(() => { if (!document.hidden) tick(); }, 4000); setTimeout(tick, 800);
   }
   const planTora = round(pr?.lengthFt ? C.conv.ftToM(pr.lengthFt) : ''), planRwy = getPick(flight, planIcao) || tlr?.planned || o?.origin?.rwy || '', planElev = round(o?.origin?.elevFt); // la pista elegida en Flight › Pistas manda sobre la de SimBrief
   let tmode = 'ATM'; // ATM = empuje reducido por temperatura asumida; FULL = empuje pleno
@@ -695,9 +697,10 @@ function takeoffScreen(flight, settings) {
     const ic = { OFF: 0, BAL: 3, MAX: 6 }[S.ic.value]; // improved climb: V2 mayor (aprox.)
     // Se calculan las dos opciones a la vez (FULL y ATM); el botón FULL/ATM solo cambia cuál se ve
     const both = (thrust, noAtm = false, flap = inp0.flap) => {
-      const r = computeTakeoff({ ...inp0, flap, thrust, noAtm });
-      r.v1 += ic; r.vr += ic; r.v2 += ic;
-      if (S.rev.value === 'OFF' && S.cond.value !== 'dry') r.v1 -= 2; // sin reversa, menos margen de parada en pista no seca
+      // improved climb sube V1/VR/V2 y sin reversa en pista no seca V1 baja: dentro del cálculo, para que las distancias lo noten
+      const v1Adj = ic - (S.rev.value === 'OFF' && S.cond.value !== 'dry' ? 2 : 0);
+      const r = computeTakeoff({ ...inp0, flap, thrust, noAtm, v1Adj, vrAdj: ic });
+      r.vr += ic; r.v2 += ic;
       return r;
     };
     const atm = both(S.rtg.value);
@@ -725,7 +728,12 @@ function takeoffScreen(flight, settings) {
         h('div', { class: 'opt-or' }, vsp('V1', r.v1), vsp('VR', r.vr), vsp('V2', r.v2), h('div', { class: 'opt-vref' }, h('small', {}, 'Vref40'), h('b', {}, `${getFcom()?.vref?.(40, wKg) ?? vref40(wKg)} KT`)))));
     res.append(diagram(r, { rwy: last.rwy, tora, cwy: last.cwy, swy: last.swy, cond: last.cond }));
     if (r.fullForced) notes.append(h('div', { class: 'opt-info' }, T('Con esta pista (código 3 o menor) no se usa empuje reducido: se calcula con empuje pleno.', 'On this runway (code 3 or lower) reduced thrust is not used: the calculation uses full thrust.')));
-    if (r.overweight) notes.append(h('div', { class: 'opt-warn' }, T(`La pista no da para este peso con empuje pleno. Peso máximo estimado: ${fmtNum(weightOut(r.limitKg, 'kg'))} ${wu}. Quita peso, usa otra pista o baja el flap a 15 si la pista es corta.`, `The runway is too short for this weight at full thrust. Estimated maximum weight: ${fmtNum(weightOut(r.limitKg, 'kg'))} ${wu}. Reduce weight, use another runway or lower the flap to 15 if the runway is short.`)));
+    if (r.noGo) {
+      const bad = [['AE-GO', r.dist.ae, 'TORA', r.avail.tora], ['EO-GO', r.dist.eo, 'TODA', r.avail.toda], ['ACCEL-STOP', r.dist.asd, 'ASDA', r.avail.asda]].filter(([, d, , a]) => d > a).map(([n, d, an, a]) => `${n} ${fmtNum(d)} m > ${an} ${fmtNum(a)} m`).join(' · ');
+      const fullOk = tmode === 'ATM' && last.FULL && !last.FULL.noGo && !last.FULL.overweight;
+      notes.append(h('div', { class: 'opt-warn' }, T(`NO GO: no cabe en la pista (${bad}). Peso máximo estimado: ${fmtNum(weightOut(r.limitKg, 'kg'))} ${wu}.${fullOk ? ' Con empuje pleno (FULL) sí cabe.' : ' Quita peso, usa otra pista o baja el flap si la pista es corta.'}`, `NO GO: it does not fit the runway (${bad}). Estimated maximum weight: ${fmtNum(weightOut(r.limitKg, 'kg'))} ${wu}.${fullOk ? ' At full thrust (FULL) it does fit.' : ' Reduce weight, use another runway or lower the flap if the runway is short.'}`)));
+    }
+    if (r.overweight && !r.noGo) notes.append(h('div', { class: 'opt-warn' }, T(`La pista no da para este peso con empuje pleno. Peso máximo estimado: ${fmtNum(weightOut(r.limitKg, 'kg'))} ${wu}. Quita peso, usa otra pista o baja el flap a 15 si la pista es corta.`, `The runway is too short for this weight at full thrust. Estimated maximum weight: ${fmtNum(weightOut(r.limitKg, 'kg'))} ${wu}. Reduce weight, use another runway or lower the flap to 15 if the runway is short.`)));
     if (usePr() && pr.v1 && pr.vr && pr.v2) notes.append(h('div', { class: 'opt-info' }, `SimBrief TLR ${T('para', 'for')} ${tlr.planned || pr.ident}: V1 ${pr.v1} · VR ${pr.vr} · V2 ${pr.v2}${pr.flaps ? ` · flap ${pr.flaps}` : ''}${pr.thrust ? ` · ${pr.thrust}` : ''}. ${T('Si tu OPT o el TLR dicen otra cosa, mandan ellos.', 'If your OPT or the TLR say something different, they take priority.')}`));
     if (r.fcom) notes.append(h('div', { class: 'opt-info' }, r.fcomLimits
       ? T('Tablas Boeing (FPPM y FCOM) por rating y flap: V1, VR, V2, trim, N1, temperatura asumida y pesos límite (campo y ascenso). Distancias aproximadas en el diagrama.', 'V1, VR, V2, trim, N1, assumed temperature and weight limits (field and climb) come from the Boeing tables (FPPM and FCOM) for each rating and flap. The diagram distances are approximate.')

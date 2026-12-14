@@ -12,7 +12,13 @@ const subs = new Set();
 let timer = null, users = 0, busy = false, localOk = false, localTries = 0, fails = 0;
 const GRACE = 5; // fallos seguidos que se aguantan (con el último estado) antes de dar la conexión por perdida
 
-const emit = () => subs.forEach((f) => { try { f(xp); } catch { /* una vista rota no debe parar a las demás */ } });
+let lastEmit = '';
+const emit = (force = false) => {
+  const key = JSON.stringify([xp.online, xp.via, xp.error, xp.state]);
+  if (!force && key === lastEmit) return; // sin cambios no se repinta (polling cada 1,5 s)
+  lastEmit = key;
+  subs.forEach((f) => { try { f(xp); } catch { /* una vista rota no debe parar a las demás */ } });
+};
 
 async function getJson(url, init = {}, ms = 2500) {
   const ctl = new AbortController();
@@ -60,7 +66,7 @@ async function poll() {
 export function watchXPlane(fn) {
   subs.add(fn); users += 1;
   if (!timer) { localTries = 0; poll(); timer = setInterval(poll, 1500); }
-  fn(xp);
+  fn(xp); lastEmit = JSON.stringify([xp.online, xp.via, xp.error, xp.state]);
   return () => { subs.delete(fn); users -= 1; if (users <= 0 && timer) { clearInterval(timer); timer = null; } };
 }
 

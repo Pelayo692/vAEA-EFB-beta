@@ -18,10 +18,18 @@ test('pista larga: se reduce empuje y la V1 baja con pista mojada', () => {
 });
 
 import { computeLanding } from '../js/opt.js';
-test('aterrizaje: Vapp > Vref y más autofreno acorta la distancia', () => {
+test('aterrizaje: Vapp = Vref de tabla + VREF ADD y más autofreno acorta la distancia', () => {
   const r = computeLanding({ wKg: 60000, flap: 30, qnh: 1013.25, elevFt: 0, ldaM: 3000, rwy: '36L', wd: 0, ws: 10 });
-  assert.ok(r.vapp > r.vref); assert.ok(r.list[1].real > r.list[4].real); assert.ok(r.list[0].real < r.list[4].real); assert.equal(r.fits, true);
+  assert.equal(r.vapp, r.vref); assert.equal(r.vapp, r.vrefTab + r.vrefAdd);
+  assert.ok(r.list[1].real > r.list[4].real); assert.ok(r.list[0].real < r.list[4].real); assert.equal(r.fits, true);
   assert.equal(r.list[0].ab, 'MANUAL'); // la lista empieza por MAX MANUAL, la frenada más corta
+});
+test('VREF ADD: mitad del viento de cara + incremento de ráfaga, mínimo 5 y máximo 15', () => {
+  const base = { wKg: 60000, flap: 30, qnh: 1013, elevFt: 2000, ldaM: 3060, rwy: '32L' };
+  assert.equal(computeLanding({ ...base, wd: 0, ws: 0 }).vrefAdd, 5); // calma: mínimo
+  assert.equal(computeLanding({ ...base, wd: 320, ws: 8, wg: 15 }).vrefAdd, 11); // 4 + 7
+  assert.equal(computeLanding({ ...base, wd: 320, ws: 30, wg: 45 }).vrefAdd, 15); // tope
+  assert.equal(computeLanding({ ...base, wd: 140, ws: 10 }).vrefAdd, 5); // viento de cola: mínimo
 });
 test('aterrizaje: pista corta no cabe', () => {
   assert.equal(computeLanding({ wKg: 65000, flap: 30, qnh: 1013.25, elevFt: 0, ldaM: 1400, cond: 'wet' }).fits, false);
@@ -69,4 +77,12 @@ test('flaps de despegue 1, 5, 10, 15 y 25: más flap = menos distancia y velocid
   for (const f of [1, 5, 10, 15, 25]) r[f] = computeTakeoff({ ...base, flap: f, thrust: 'FULL' });
   const fl = [1, 5, 10, 15, 25];
   for (let i = 1; i < fl.length; i++) { assert.ok(r[fl[i]].reqM < r[fl[i - 1]].reqM, `dist ${fl[i]}`); assert.ok(r[fl[i]].v2 < r[fl[i - 1]].v2, `v2 ${fl[i]}`); assert.equal(r[fl[i]].flap, fl[i]); }
+});
+
+test('sin tablas también se respetan TORA/TODA/ASDA y se marca NO GO', () => {
+  const r = computeTakeoff({ wKg: 79000, flap: 5, oat: 35, qnh: 1000, elevFt: 2000, runwayM: 2100, toraM: 2000, cwyM: 200, swyM: 0, cg: 20, rwy: '36L', thrust: 'FULL' });
+  assert.deepEqual(r.avail, { tora: 2000, toda: 2200, asda: 2000 });
+  assert.equal(r.noGo, r.dist.ae > 2000 || r.dist.eo > 2200 || r.dist.asd > 2000);
+  assert.equal(r.noGo, true);
+  assert.ok(r.v1 <= r.vr);
 });

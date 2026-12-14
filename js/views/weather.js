@@ -429,7 +429,7 @@ export function mount(root, ctx) {
   ro.observe(scroll);
 
   load();
-  timer = setInterval(() => load(true), 5 * 60_000);
+  timer = setInterval(() => { if (!document.hidden) load(true); }, 5 * 60_000);
   const off = store.subscribe((_s, keys) => { if (keys.includes('settings') || keys.includes('flight')) load(); });
   return () => { alive = false; clearInterval(timer); off(); ro.disconnect(); if (raf) cancelAnimationFrame(raf); };
 }

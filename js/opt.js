@@ -58,7 +58,15 @@ function optimumFlap(args) {
 }
 
 export function computeTakeoff(i) {
-  const { wKg, flap: flapIn, oat, qnh, elevFt, runwayM, cond = 'dry', cg = 26, ac = 'AUTO', ai = 'OFF', slope = 0, thrust = 'OPT', rwy = '', wd = NaN, ws = NaN, mtow = 79015, fcom = null, noAtm = false, cwyM = 0, swyM = 0, toraM = 0 } = i;
+  const { wKg, flap: flapIn, oat, qnh, elevFt, runwayM, cond = 'dry', cg = 26, ac = 'AUTO', ai = 'OFF', slope = 0, thrust = 'OPT', rwy = '', wd = NaN, ws = NaN, mtow = 79015, fcom = null, noAtm = false, cwyM = 0, swyM = 0, toraM = 0, v1Adj = 0, vrAdj = 0 } = i;
+  // Distancias declaradas: AE-GO debe caber en la TORA, EO-GO en la TODA y ACCEL-STOP en la ASDA.
+  // En mojada no se acredita clearway (FPPM: «Use of clearway not allowed on wet runways»).
+  const cwyEff = cond === 'dry' ? Math.max(0, cwyM) : 0, swyEff = Math.max(0, swyM);
+  const tora = toraM > 0 ? toraM : runwayM, toda = tora + cwyEff, asda = tora + swyEff;
+  // Campo efectivo con V1 desequilibrada y tope de distancia equilibrada que respeta las tres declaradas:
+  // AE-GO ≈ 0,952·req ≤ TORA; EO-GO solo baja ~20 m subiendo V1 hasta VR (VR−V1 equilibrada suele ser 1 kt); el resto lo manda el campo efectivo.
+  const fieldM = tora + Math.min(cwyEff, swyEff) + 0.5 * Math.abs(cwyEff - swyEff);
+  const reqAllow = Math.min(fieldM, tora / 0.952, toda + 20, (0.167 * asda + 0.2 * toda) / 0.367);
   const dd = densityAlt(elevFt, qnh, oat);
   const hdg = runwayHeading(rwy);
   const wind = hdg !== null && Number.isFinite(wd) && Number.isFinite(ws) ? windComponents(wd, ws, hdg) : { head: 0, cross: 0, side: 'R' };
@@ -71,16 +79,16 @@ export function computeTakeoff(i) {
   const limF = fcom?.limitsF || null;
   const lim = limF || (fcom?.limits && fcom.limits.has(cond) ? fcom.limits : null);
   const limOf = (d) => (limF ? fcom.limitsOf?.(d) || limF : lim);
-  const hLimF = (f, t, d = 'TO', fm = runwayM) => limOf(d).weight({ cond, flap: f, fieldM: fm, slope, headKt: wind.head, paFt: dd.pa, oat: t, packsOff, ai });
+  const hLimF = (f, t, d = 'TO', fm = reqAllow) => limOf(d).weight({ cond, flap: f, fieldM: fm, slope, headKt: wind.head, paFt: dd.pa, oat: t, packsOff, ai });
   const flapOk = (f, d = 'TO') => !!lim && (limF ? !!limOf(d)?.has(cond, f) : f === 5);
-  const limFullOf = (f, th) => (flapOk(f) ? hLimF(f, oat).min : limitWeight({ flap: f, paFt: dd.pa, oat, head: headEff, cf: cc.tk, slope, thr: th, runwayM }));
+  const limFullOf = (f, th) => (flapOk(f) ? hLimF(f, oat).min : limitWeight({ flap: f, paFt: dd.pa, oat, head: headEff, cf: cc.tk, slope, thr: th, runwayM: reqAllow }));
   const fcomOf = (d) => (fcom ? fcom.rating({ TO: '26k', 'TO-1': '24k', 'TO-2': '22k' }[d]) : null);
   const fullForced = ['1', '2', '3'].includes(String(cond)); // pista mala: sin empuje reducido
   // ¿Cabe el peso con el flap f, el derate d y la temperatura t (la asumida)? Con límites del FPPM: campo y ascenso de ese derate.
   // Sin ellos: modelo de distancia aproximado y, como referencia, el límite de ascenso de flap 5 para que la temperatura asumida no se dispare.
   const fitsAt = (f, d, t, th) => {
     if (flapOk(f, d)) return wKg <= hLimF(f, t, d).min;
-    const dist = takeoffDistance({ ...base, flap: f, wKg, thr: th }) <= runwayM * 0.98;
+    const dist = takeoffDistance({ ...base, flap: f, wKg, thr: th }) <= reqAllow * 0.98;
     return lim ? dist && wKg <= hLimF(5, t, d).climb : dist;
   };
   /** Mejor empuje reducido con el flap f: derate fijo (TO-1/TO-2) y/o temperatura asumida (flex), el que menos %N1 pide y aún cabe. */
@@ -128,7 +136,7 @@ export function computeTakeoff(i) {
         pick = rs[fits.indexOf(flap)];
       } else if (fits.length) flap = fits.includes(5) ? 5 : Math.min(...fits);
       else flap = cand.map((f) => [f, limFullOf(f, thrFull)]).sort((x, y) => y[1] - x[1])[0][0];
-    } else flap = lim && wKg <= hLimF(5, oat).min ? 5 : optimumFlap({ wKg, paFt: dd.pa, oat, head: headEff, cf: cc.tk, thr: thrFull, runwayM, slope });
+    } else flap = lim && wKg <= hLimF(5, oat).min ? 5 : optimumFlap({ wKg, paFt: dd.pa, oat, head: headEff, cf: cc.tk, thr: thrFull, runwayM: reqAllow, slope });
   } else flap = flapIn;
   const useLim = flapOk(flap);
   let full = takeoffDistance({ ...base, flap, wKg, thr: thrFull });
@@ -173,11 +181,42 @@ export function computeTakeoff(i) {
     vr = fc.vr; v2 = Math.max(fc.v2, fc.vr + 1); /* el FMC del Zibo no acepta V2 = VR: al menos 1 kt más */ v1 = Math.min(fc.vr, Math.max(fc.mcg, fc.v1 - (wetTab ? 0 : cc.v1)));
     trim = Math.round(E.trim(wKg, flap, cg) * 10) / 10;
   }
+  // Distancias desequilibradas: `full` es la equilibrada (EO-GO = ACCEL-STOP a la V1 equilibrada, sin CWY/SWY).
+  // Al mover V1, ACCEL-STOP cambia ~0,20 m por kt de velocidad suelo y EO-GO ~0,167 en sentido contrario
+  // (acelerar hasta V1 y frenar / seguir con un motor: V/a de cada tramo). Se busca la V1 entera entre
+  // V1(MCG) y VR, lo más cerca de la de tabla, que mete ACCEL-STOP en la ASDA y EO-GO en la TODA.
+  const fcBal = fc && tableDist ? (wetTab ? E.speedsWet : E.speeds)({ ...spArgs, cwyM: 0, swyM: 0 }) : null;
+  const v1Balanced = fcBal ? Math.min(fcBal.vr, Math.max(fcBal.mcg, fcBal.v1 - (wetTab ? 0 : cc.v1))) : null;
+  const v1Init = v1 + v1Adj, vrEff = vr + vrAdj;
+  const gsKt = Math.max(80, v1Init - wind.head); // velocidad suelo en V1
+  const kAsd = 0.2 * gsKt * (1 + (cc.tk - 1) * 0.5), kEo = 0.167 * gsKt;
+  const ae = full * 0.952;
+  const vRef = tableDist ? v1Balanced : v1Init;
+  const asd0 = tableDist ? full : full * 0.656 * (1 + (cc.tk - 1) * 0.6), eo0 = full;
+  const distAt = (v) => ({ ae, eo: eo0 - kEo * (v - vRef), asd: asd0 + kAsd * (v - vRef) });
+  const excess = (d) => Math.max(d.ae - tora, d.eo - toda, d.asd - asda);
+  const loV = Math.ceil(Math.max(fc?.mcg ?? 105, v1Adj > 0 ? v1Init : -Infinity));
+  const hiV = Math.floor(Math.min(vrEff, v1Adj < 0 ? v1Init : Infinity));
+  let bestV = clamp(v1Init, loV, Math.max(loV, hiV)), bestD = distAt(bestV);
+  for (let v = loV; v <= hiV; v += 1) {
+    const d = distAt(v), ex = excess(d), bEx = excess(bestD);
+    const better = ex <= 0 && bEx > 0 ? true : ex > 0 && bEx <= 0 ? false
+      : ex > 0 ? ex < bEx - 0.5 || (Math.abs(ex - bEx) <= 0.5 && Math.abs(v - v1Init) < Math.abs(bestV - v1Init))
+        : Math.abs(v - v1Init) < Math.abs(bestV - v1Init);
+    if (better) { bestV = v; bestD = d; }
+  }
+  v1 = bestV;
+  const dist = { ae: Math.round(bestD.ae), eo: Math.round(bestD.eo), asd: Math.round(bestD.asd) };
+  const avail = { tora: Math.round(tora), toda: Math.round(toda), asda: Math.round(asda) };
+  const noGo = dist.ae > avail.tora || dist.eo > avail.toda || dist.asd > avail.asda;
+  // Si las tres distancias caben, el límite de campo aproximado no marca sobrepeso; sí lo marcan ascenso y MTOW
+  const limParts = flapOk(flap) ? hLimF(flap, oat) : null;
+  const overweightFinal = limParts ? (wKg > mtow || wKg > limParts.climb || (overweight && noGo)) : overweight;
   return {
-    v1, vr, v2, fcom: !!fc, fcomLimits: useLim, fcomFlags: fc ? { ...fcFlags, ...(useLim ? hLimF(flap, sel ?? oat, derate).flags : {}) } : null, fullForced, flap, flapOpt: !(flapIn && flapIn !== 'OPT'), thrustOpt: thrust === 'OPT', trim, cg, mode, derate, sel, n1: Math.round(n1 * 10) / 10, n1Full: Math.round(n1Full(oat) * 10) / 10,
-    reqM: Math.round(full), tableDist, margin: Math.round(runwayM - full), limitKg: Math.round(limFull), overweight,
+    v1, vr, v2, v1Balanced, dist, avail, noGo, fieldOk: !noGo, fcom: !!fc, fcomLimits: useLim, fcomFlags: fc ? { ...fcFlags, ...(useLim ? hLimF(flap, sel ?? oat, derate).flags : {}) } : null, fullForced, flap, flapOpt: !(flapIn && flapIn !== 'OPT'), thrustOpt: thrust === 'OPT', trim, cg, mode, derate, sel, n1: Math.round(n1 * 10) / 10, n1Full: Math.round(n1Full(oat) * 10) / 10,
+    reqM: Math.round(full), tableDist, margin: Math.round(reqAllow - full), limitKg: Math.round(Math.min(limFull, mtow)), overweight: overweightFinal,
     head: wind.head, cross: wind.cross, side: wind.side, pa: Math.round(dd.pa), isaDev: Math.round(dd.dev),
-    accelFt: Math.round((elevFt + 800) / 10) * 10, toraM: Math.round(runwayM), headEff: Math.round(headEff),
+    accelFt: Math.round((elevFt + 800) / 10) * 10, toraM: Math.round(tora), headEff: Math.round(headEff),
   };
 }
 

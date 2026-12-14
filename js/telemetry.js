@@ -104,7 +104,7 @@ export const telemetry = {
     const base = String(CONFIG.sync?.url || '').replace(/\/$/, '');
     let busy = false; this._needTrail = true;
     const poll = async () => {
-      if (busy || this.mode !== 'cloud') return;
+      if (busy || this.mode !== 'cloud' || (typeof document !== 'undefined' && document.hidden)) return;
       busy = true;
       try {
         const token = await getAccessToken();

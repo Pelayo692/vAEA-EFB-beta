@@ -12,14 +12,32 @@ import { fetchVatsim, loadAirportCities, loadAirportNames, loadAirportPos, loadA
 
 const PLANE = 'M12 2c.8 0 1.5.7 1.5 1.5V9l8 4.5v2l-8-2V18l2 1.5V21l-3.5-1L8.5 21v-1.5l2-1.5v-4.5l-8 2v-2l8-4.5V3.5C10.5 2.7 11.2 2 12 2z';
 
+let leafletP = null;
+const loadLeaflet = () => (leafletP ??= new Promise((res, rej) => {
+  if (!document.querySelector('link[data-leaflet]')) {
+    const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'vendor/leaflet/leaflet.css'; l.dataset.leaflet = '1'; document.head.append(l);
+  }
+  const sc = document.createElement('script'); sc.src = 'vendor/leaflet/leaflet.js';
+  sc.onload = () => res(window.L); sc.onerror = rej; document.head.append(sc);
+}));
+
 export function mount(root, ctx) {
   const { store, telemetry } = ctx;
-  const L = window.L;
   const wrap = h('div', { class: 'mapwrap' });
   const view = h('div', { class: 'view full' }, wrap);
   root.append(view);
+  if (!window.L) { // Leaflet (148 KB) solo se carga al abrir el mapa, no en cada arranque
+    let dead = false, clean = null;
+    loadLeaflet().then(() => { if (!dead && wrap.isConnected) { clear(wrap); clean = mountInto(wrap, ctx); } })
+      .catch(() => wrap.append(empty('El mapa no se pudo cargar', 'Falta la librería del mapa (vendor/leaflet). Vuelve a desplegar la app completa.')));
+    return () => { dead = true; clean?.(); };
+  }
+  return mountInto(wrap, ctx);
+}
 
-  if (!L) { wrap.append(empty('El mapa no se pudo cargar', 'Falta la librería del mapa (vendor/leaflet). Vuelve a desplegar la app completa.')); return null; }
+function mountInto(wrap, ctx) {
+  const { store, telemetry } = ctx;
+  const L = window.L;
 
   const { flight } = store.get();
   const route = flight ? buildRoute(flight) : { pts: [], total: 0 };
@@ -228,7 +246,7 @@ export function mount(root, ctx) {
     try { netData = await fetchVatsim(); } catch { if (!netData) toast('No se pudieron cargar los datos de VATSIM.', 'info'); }
     recordPilots(); if (!popOpen) paintNet(); paintAreas();
   };
-  const startNet = () => { clearInterval(netTimer); refreshNet(); netTimer = setInterval(refreshNet, 30000); };
+  const startNet = () => { clearInterval(netTimer); refreshNet(); netTimer = setInterval(() => { if (!document.hidden) refreshNet(); }, 30000); };
   map.on('moveend', () => { if (!popOpen) paintNet(); });
   const netBox = (key, label) => {
     const input = h('input', { type: 'checkbox', checked: !!layers()[key], onChange: () => { store.setSettings({ netLayers: { ...layers(), [key]: input.checked } }); startNet(); } });

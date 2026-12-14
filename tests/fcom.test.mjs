@@ -71,7 +71,9 @@ test('aterrizaje: distancias de referencia del FPPM (60 000 kg, nivel del mar, I
   assert.equal(Math.round(F.landing.distance({ ...q, flap: 30, ab: '3', cond: 'wet' })), 1860);
   const { computeLanding } = await import('../js/opt.js');
   const r = computeLanding({ wKg: 60000, qnh: 1013.25, elevFt: 0, ldaM: 4000, oat: 15, rwy: '36', wd: 0, ws: 0, flap: 30, ab: '3', fcom: F });
-  assert.equal(r.tables, true); assert.equal(r.real, 1693); assert.ok(Math.abs(r.req - 1692.5 * 1.67) < 1.5); // despacho seco ×1,67 con viento nulo
+  // Con el VREF ADD mínimo de 5 (sin sumar otro 5) la distancia ya no es la de VREF pelada
+  assert.equal(r.tables, true); assert.equal(r.vrefTab, 142); assert.equal(r.vref, 147); assert.equal(r.vapp, 147); assert.equal(r.real, 1693);
+  assert.ok(Math.abs(r.req - 1692.22 * 1.67) < 1.5); // despacho seco ×1,67 con viento nulo
 });
 
 test('límites por flap del FPPM (26K): flap 5 seco, 15 °C, 2000 ft, 2500 m ≈ 75,8 t; más flap = más peso de campo', { skip }, () => {
@@ -138,5 +140,32 @@ test('VREF de la tabla del QRH por flap y peso (60 t: 149 / 142 / 134)', { skip 
   assert.deepEqual([15, 30, 40].map((f) => F.vref(f, 60000)), [149, 142, 134]);
   assert.equal(F.vref(30, 65000), 148); // interpolado entre 60 t (142) y 70 t (153), redondeado
   const r = computeLanding({ wKg: 62900, flap: 30, qnh: 1013, elevFt: 0, ldaM: 3000, fcom: F });
-  assert.equal(r.vref, F.vref(30, 62900));
+  assert.equal(r.vrefTab, F.vref(30, 62900));
+  assert.equal(r.vref, r.vrefTab + 5); // VREF ADD por defecto y mínimo: 5 kt
+});
+
+test('regresión RWY 01: ACCEL-STOP no puede pasar la ASDA aunque la equilibrada quepa en TORA+½CWY', { skip }, () => {
+  // Caso de Pelayo: TORA 2384, CWY 150, SWY 0, 75 000 kg, viento 200/6 (cola), OAT 11, QNH 1028
+  const b = { wKg: 75000, flap: 'OPT', oat: 11, qnh: 1028, elevFt: 900, runwayM: 2459, cwyM: 150, swyM: 0, toraM: 2384, cond: 'dry', ac: 'AUTO', ai: 'OFF', slope: 0, cg: 18.1, rwy: '01', wd: 200, ws: 6, fcom: F };
+  const r = computeTakeoff(b);
+  assert.equal(r.flap, 5);
+  assert.deepEqual(r.avail, { tora: 2384, toda: 2534, asda: 2384 });
+  assert.ok(r.reqM > r.avail.asda, 'la distancia equilibrada supera la ASDA: hay que desequilibrar V1');
+  assert.ok(r.v1 < r.v1Balanced, 'V1 baja respecto a la equilibrada para parar en la ASDA');
+  assert.ok(r.dist.asd <= r.avail.asda && r.dist.eo <= r.avail.toda && r.dist.ae <= r.avail.tora, JSON.stringify(r.dist));
+  assert.equal(r.noGo, false); assert.equal(r.fieldOk, true);
+  // Pista demasiado corta: NO GO y alguna distancia se pasa de su declarada
+  const short = computeTakeoff({ ...b, toraM: 2000, runwayM: 2075 });
+  assert.equal(short.noGo, true); assert.equal(short.overweight, true);
+  assert.ok(short.dist.ae > short.avail.tora || short.dist.eo > short.avail.toda || short.dist.asd > short.avail.asda);
+  // AE-GO manda contra la TORA aunque sobre CWY/SWY
+  const ae = computeTakeoff({ ...b, toraM: 2300, cwyM: 1000, swyM: 1000, runwayM: 2800 });
+  assert.ok(ae.dist.ae > ae.avail.tora); assert.equal(ae.noGo, true);
+  // Solo stopway: V1 sube (sin pasar VR) y EO-GO cabe en la TODA = TORA
+  const sw = computeTakeoff({ ...b, cwyM: 0, swyM: 300, runwayM: 2384 });
+  assert.ok(sw.v1 > sw.v1Balanced && sw.v1 <= sw.vr);
+  assert.ok(sw.dist.eo <= sw.avail.toda && sw.dist.asd <= sw.avail.asda); assert.equal(sw.noGo, false);
+  // En mojada la clearway no se acredita: TODA = TORA
+  const wet = computeTakeoff({ ...b, cond: 'wet' });
+  assert.equal(wet.avail.toda, wet.avail.tora);
 });

@@ -4,8 +4,6 @@ import { h, icon, clear, fmtClock, reloadButton } from '../util.js';
 import { brightnessButton } from '../brightness.js';
 import { APPS } from '../apps.js';
 import { avatarEl } from '../avatar.js';
-import { appArt } from '../appicons.js';
-import { appLogo } from '../applogos.js';
 import { appImage } from '../appimages.js';
 import { wallpaperCss, getWallpaper, onWallpaper } from '../wallpaper.js';
 
@@ -25,7 +23,7 @@ export function mount(root, ctx) {
     dateEl.textContent = d.charAt(0).toUpperCase() + d.slice(1);
   };
   tick();
-  const timer = setInterval(tick, 5000);
+  const timer = setInterval(() => { if (!document.hidden) tick(); }, 5000);
 
   // Chip de estado (vuelo actual y simulador), arriba a la derecha
   const chip = h('a', { class: 'home-chip', href: '#/vuelo' });
@@ -48,7 +46,7 @@ export function mount(root, ctx) {
 
   const grid = h('nav', { class: 'app-grid', 'aria-label': 'Aplicaciones' }, APPS.map((a) =>
     h('a', { class: 'app-icon', href: `#/${a.id}` },
-      (() => { const img = appImage(a.id); if (img) return h('span', { class: 'tile logo-tile' }, h('img', { class: 'logo', src: img, alt: '' })); const logo = appLogo(a.id); return logo ? h('span', { class: 'tile logo-tile' }, logo) : h('span', { class: 'tile', style: { background: `linear-gradient(160deg, ${a.tint[0]}, ${a.tint[1]})` } }, appArt(a.id, a.tint)); })(),
+      (() => { const img = appImage(a.id); return img ? h('span', { class: 'tile logo-tile' }, h('img', { class: 'logo', src: img, alt: '', decoding: 'async' })) : h('span', { class: 'tile', style: { background: `linear-gradient(160deg, ${a.tint[0]}, ${a.tint[1]})` } }); })(),
       h('span', { class: 'lbl' }, a.label))));
 
   home.append(status, grid);
@@ -57,6 +55,6 @@ export function mount(root, ctx) {
   const paintBg = () => { home.style.background = wallpaperCss(); home.classList.toggle('has-mark', getWallpaper().kind !== 'image'); };
   paintBg();
   const offWall = onWallpaper(paintBg);
-  const offTel = telemetry.subscribe(() => paintChip());
+  let lastSt = telemetry.status; const offTel = telemetry.subscribe((_d, st) => { if (st !== lastSt) { lastSt = st; paintChip(); } });
   return () => { clearInterval(timer); offStore(); offWall(); offTel(); };
 }

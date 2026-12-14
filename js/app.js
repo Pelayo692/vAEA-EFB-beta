@@ -40,7 +40,6 @@ function applyTheme() {
   document.documentElement.style.setProperty('--accent-ink', inkFor(CONFIG.va.accent));
 }
 mq?.addEventListener?.('change', applyTheme);
-
 document.title = `EFB · ${CONFIG.va.name}`;
 
 // ── Marca ──────────────────────────────────────────────────────────────────
@@ -109,7 +108,6 @@ function start() {
   const paintTheme = () => { clear(themeBtn); themeBtn.append(icon(document.documentElement.getAttribute('data-theme') === 'day' ? 'moon' : 'sun', 20)); };
 
   store.subscribe?.(applyBrightness);
-
   const top = h('header', { class: 'top' }, brand(), chip, h('div', { class: 'clock', 'aria-label': 'Hora' }, clockZ, clockL), reloadButton(), brightnessButton(), themeBtn,
     h('a', { class: 'profile-btn', href: '#/perfil', 'aria-label': 'Perfil', title: 'Perfil' }, avatarEl(() => store.get().pilot?.name)));
   const homeBtn = h('a', { class: 'home-btn', href: `#/${HOME.id}`, 'aria-label': 'Volver a la pantalla de inicio', title: 'Inicio' }, icon('home', 26));
@@ -124,7 +122,7 @@ function start() {
       h('span', {}, flight.callsign || 'Sin indicativo'), h('span', { class: 'muted hide-sm' }, `${flight.dep.icao || '—'} → ${flight.arr.icao || '—'}`));
   };
   const tick = () => { const n = Date.now(); clockZ.textContent = `${fmtClock(n, { utc: true })}Z`; clockL.textContent = `Local ${fmtClock(n)}`; };
-  tick(); setInterval(tick, 5000);
+  tick(); setInterval(() => { if (!document.hidden) tick(); }, 5000);
   paintChip(); paintTheme();
 
   store.subscribe((s, keys) => {
