@@ -303,7 +303,7 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '', recAb 
     const gs = [];
     for (const x of list) {
       const g = gs[gs.length - 1];
-      if (g && x.dist - g.last <= 75) { g.ids.push(x.id); g.dists.push(x.dist); g.last = x.dist; }
+      if (g && x.dist === g.last) { g.ids.push(x.id); g.dists.push(x.dist); g.last = x.dist; }
       else gs.push({ ids: [x.id], dists: [x.dist], last: x.dist, side });
     }
     for (const g of gs) {
