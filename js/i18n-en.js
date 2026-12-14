@@ -1,7 +1,7 @@
 // Diccionario español → inglés. Las claves se aplican a textos completos o como fragmentos (palabras completas),
 // la más larga primero, así que sirven también para frases con datos intercalados.
 export const EN = {
-  'MACG sin datos: carga el perf-fcom.json actualizado con el botón CARGAR de arriba.': 'MACG unavailable: load the updated perf-fcom.json with the LOAD button above.',
+  'MACG sin datos: carga el perf-fcom.json actualizado en Ajustes.': 'MACG unavailable: load the updated perf-fcom.json in Settings.',
   'peso máx.': 'max weight',
   'requerido': 'required',
   'CUMPLE': 'OK',

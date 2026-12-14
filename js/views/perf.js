@@ -141,7 +141,6 @@ export function mount(root, ctx) {
     if (!ready) { body.append(h('div', { class: 'opt-empty' }, '…')); return; }
     if (!runwayMeta()) body.append(dbStrip());
     // la franja CARGAR solo aparece cuando hay un perf-fcom nuevo que meter; al cargarlo, desaparece
-    if (active !== 'wb' && perfStripNeeded()) body.append(perfStrip());
     const screen = active === 'takeoff' ? takeoffScreen(flight, settings) : landingScreen(flight, settings, active === 'enroute');
     body.append(screen);
   };
@@ -910,7 +909,7 @@ function landingScreen(flight, settings, enroute) {
         T(`MACG ${String(r.macg.grad).replace('.', ',')} %${r.macg.req ? ` · requerido ${String(r.macg.req).replace('.', ',')} % · ${r.macg.ok ? 'CUMPLE ✓' : 'NO CUMPLE ✗'}` : ''}${r.macg.maxW ? ` · peso máx. ${fmtNum(r.macg.maxW)} kg` : ''}`,
           `MACG ${r.macg.grad} %${r.macg.req ? ` · required ${r.macg.req} % · ${r.macg.ok ? 'OK ✓' : 'NOT MET ✗'}` : ''}${r.macg.maxW ? ` · max weight ${fmtNum(r.macg.maxW)} kg` : ''}`))
         : h('div', { style: 'grid-column:1/-1;font-size:13px;border-radius:8px;padding:9px 12px;margin:6px 0;color:#ffd3d3;background:#3a1c22;border:1px solid #7a2f3a' },
-          T('MACG sin datos: carga el perf-fcom.json actualizado con el botón CARGAR de arriba.', 'MACG unavailable: load the updated perf-fcom.json with the LOAD button above.')),
+          T('MACG sin datos: carga el perf-fcom.json actualizado en Ajustes.', 'MACG unavailable: load the updated perf-fcom.json in Settings.')),
       h('div', { class: 'opt-ol' },
         out('FLAP', r.flapLabel), out('RWY', `${I.rwy.value || '–'}${RWY?.[icaoNow()]?.[I.rwy.value]?.hdg ? ` · ${String(RWY[icaoNow()][I.rwy.value].hdg).padStart(3, '0')}°` : ''}`), out('LDA', `${fmtNum(lda)} m`),
         out('LDW', `${fmtNum(w)} ${u.toUpperCase()}`), out(T('CORR. VIENTO', 'WIND CORR'), `+${fmtNum(r.add)} KT`), out(T('VREF ADD', 'VREF ADD'), `${fmtNum(r.vrefAdd)} KT`)),
@@ -929,7 +928,7 @@ function landingScreen(flight, settings, enroute) {
       notes.append(h('div', { class: 'opt-warn' }, T('Viento fuera de límites de autoland CAT II/III (frontal 25, cruzado 20, cola 15 flap 40 / 12 flap 30).', 'Wind beyond CAT II/III autoland limits (head 25, cross 20, tail 15 flap 40 / 12 flap 30).')));
     if (S.cat.value === 'CAT3' && !enroute && r.ldaEff < lda)
       notes.append(h('div', { class: 'opt-info' }, T(`CAT III: LDA efectiva ${fmtNum(r.ldaEff)} m (factor FPPM).`, `CAT III: effective LDA ${fmtNum(r.ldaEff)} m (FPPM factor).`)));
-    if (!r.tables) notes.append(h('div', { class: 'opt-warn' }, T('Faltan las tablas de aterrizaje: las distancias son aproximadas y pueden quedarse cortas. Carga el perf-fcom.json actualizado con el botón CARGAR de arriba.', 'The landing tables are missing: distances are approximate and may be too short. Load the updated perf-fcom.json with the LOAD button above.')));
+    if (!r.tables) notes.append(h('div', { class: 'opt-warn' }, T('Faltan las tablas de aterrizaje: las distancias son aproximadas y pueden quedarse cortas. Carga el perf-fcom.json actualizado en Ajustes.', 'The landing tables are missing: distances are approximate and may be too short. Load the updated perf-fcom.json with the LOAD button above.')));
     notes.append(h('div', { class: 'opt-info', style: 'font-weight:700' }, T('Esto no es el OPT real, solo para simulación.', 'This is not the real OPT, just for simulation.')));
     notes.append(h('div', { class: 'opt-info', style: 'font-weight:700' }, T('Las taxiways enseñadas en Landing Performance no son todas, son algunas para tener referencias y no tienen por qué ser de salida de la pista, también pueden ser de entrada.', 'The taxiways shown in Landing Performance are not all of them, just some for reference, and they need not be runway exits, they may also be entries.')));
   };

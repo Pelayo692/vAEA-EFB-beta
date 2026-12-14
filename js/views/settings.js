@@ -6,6 +6,7 @@ import { panel, field, textInput, numInput, seg, note, kvRows, confirmDialog } f
 import { telemetry } from '../telemetry.js';
 import { getAccessToken } from '../auth.js';
 import { isDesktopDevice } from '../device.js';
+import { loadPerfDb, importPerfFile, perfMeta, getFcom } from '../perfdb.js';
 
 export function mount(root, ctx) {
   const { store, session } = ctx;
@@ -50,6 +51,21 @@ export function mount(root, ctx) {
         const b = h('button', { class: 'wp-sw', type: 'button', title: name, 'aria-label': name, 'aria-pressed': String(wp.kind === 'preset' && wp.id === id), onClick: () => { setPreset(id); render(); } });
         b.style.background = css; return b;
       }))))));
+
+    // Tablas FCOM (perf-fcom): se cargan aquí cuando se quiera, no en Performance
+    const perfFile = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onChange: async () => {
+      const f = perfFile.files?.[0]; perfFile.value = '';
+      if (!f) return;
+      try { await importPerfFile(f); toast('Tablas cargadas (despegue y aterrizaje)', 'ok'); render(); }
+      catch { toast('Ese archivo no son las tablas del FCOM (perf-fcom.json)', 'error'); }
+    } });
+    const fc = getFcom();
+    const perfEstado = !perfMeta() ? 'Sin tablas cargadas: despegue y aterrizaje usan un modelo aproximado.'
+      : `Tablas cargadas${fc?.cooling && fc?.nnc && fc?.macg ? ' (con enfriado, NNC y MACG)' : ''}. Puedes cargar un perf-fcom.json nuevo cuando quieras.`;
+    add('vuelo', panel('Tablas FCOM (perf-fcom)', h('div', { class: 'stack' },
+      h('span', { class: 'muted' }, perfEstado),
+      h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onClick: () => perfFile.click() }, 'Cargar perf-fcom.json'), perfFile))));
+    loadPerfDb().then(() => { if (!perfMeta() || !getFcom()) render(); });
 
     // SimBrief
     const sb = textInput(s.simbriefUser, { placeholder: 'Usuario o ID numérico', onInput: (e) => store.setSettings({ simbriefUser: e.target.value.trim() }) });
