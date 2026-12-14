@@ -930,7 +930,8 @@ function landingScreen(flight, settings, enroute) {
     if (S.cat.value === 'CAT3' && !enroute && r.ldaEff < lda)
       notes.append(h('div', { class: 'opt-info' }, T(`CAT III: LDA efectiva ${fmtNum(r.ldaEff)} m (factor FPPM).`, `CAT III: effective LDA ${fmtNum(r.ldaEff)} m (FPPM factor).`)));
     if (!r.tables) notes.append(h('div', { class: 'opt-warn' }, T('Faltan las tablas de aterrizaje: las distancias son aproximadas y pueden quedarse cortas. Carga el perf-fcom.json actualizado con el botón CARGAR de arriba.', 'The landing tables are missing: distances are approximate and may be too short. Load the updated perf-fcom.json with the LOAD button above.')));
-    notes.append(h('div', { class: 'opt-info', style: 'font-weight:700' }, T('Esto no es el OPT real, solo para simulación. Las taxiways enseñadas en Landing Performance no son todas, son algunas para tener referencias y no tienen por qué ser de salida de la pista, también pueden ser de entrada.', 'This is not the real OPT, just for simulation. The taxiways shown in Landing Performance are not all of them, just some for reference, and they need not be runway exits, they may also be entries.')));
+    notes.append(h('div', { class: 'opt-info', style: 'font-weight:700' }, T('Esto no es el OPT real, solo para simulación.', 'This is not the real OPT, just for simulation.')));
+    notes.append(h('div', { class: 'opt-info', style: 'font-weight:700' }, T('Las taxiways enseñadas en Landing Performance no son todas, son algunas para tener referencias y no tienen por qué ser de salida de la pista, también pueden ser de entrada.', 'The taxiways shown in Landing Performance are not all of them, just some for reference, and they need not be runway exits, they may also be entries.')));
   };
   const rwySel = h('select', { class: 'opt-in opt-sel', 'aria-label': 'RWY' });
   const rows = {};
