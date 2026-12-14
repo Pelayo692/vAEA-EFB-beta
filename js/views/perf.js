@@ -12,6 +12,7 @@ import { lookupProcedures, onProcedureDb } from '../procdb.js';
 import { loadPerfDb, importPerfFile, onPerfDb, perfMeta, getFcom } from '../perfdb.js';
 import { computeTakeoff, computeLanding, vref40, rwycc } from '../opt.js';
 import { peekPerfPrefill, forgetPerfPrefill } from '../prefill.js';
+import { getPick } from '../rwypick.js';
 import { watchXPlane } from '../xplane.js';
 import { loadAirportPos } from '../network.js';
 import { sunPos, dayPhase } from '../sun.js';
@@ -609,7 +610,7 @@ function takeoffScreen(flight, settings) {
   const pr = tlr?.runways?.find((r) => r.ident === tlr.planned) || tlr?.runways?.[0];
   const planIcao = flight?.dep?.icao || '';
   const I = {
-    rwy: inp(tlr?.planned || o?.origin?.rwy || '', { upper: true, ph: '36L', w: '5.2em' }), elev: inp(round(o?.origin?.elevFt), { type: 'number', w: '6em' }),
+    rwy: inp(getPick(flight, planIcao) || tlr?.planned || o?.origin?.rwy || '', { upper: true, ph: '36L', w: '5.2em' }), elev: inp(round(o?.origin?.elevFt), { type: 'number', w: '6em' }),
     tora: inp(round(pr?.lengthFt ? C.conv.ftToM(pr.lengthFt) : ''), { type: 'number', w: '6em' }),
     wind: inp('', { ph: 'HHH/SSgg', max: 13, upper: true }), oat: inp('', { type: 'number' }), qnh: inp('', { type: 'number' }),
     cg: inp('', { type: 'number' }), w: inp(weightIn(o?.weights?.tow ?? (o?.weights?.zfw && o?.fuel?.takeoff ? o.weights.zfw + o.fuel.takeoff : null), o?.units || 'kg', u), { type: 'number' }),
@@ -656,7 +657,7 @@ function takeoffScreen(flight, settings) {
     let tickN = 0;
     const iv = setInterval(tick, 4000); setTimeout(tick, 800);
   }
-  const planTora = round(pr?.lengthFt ? C.conv.ftToM(pr.lengthFt) : ''), planRwy = tlr?.planned || o?.origin?.rwy || '', planElev = round(o?.origin?.elevFt);
+  const planTora = round(pr?.lengthFt ? C.conv.ftToM(pr.lengthFt) : ''), planRwy = getPick(flight, planIcao) || tlr?.planned || o?.origin?.rwy || '', planElev = round(o?.origin?.elevFt); // la pista elegida en Flight › Pistas manda sobre la de SimBrief
   let tmode = 'ATM'; // ATM = empuje reducido por temperatura asumida; FULL = empuje pleno
   const mode = () => tmode;
   let icaoNow = () => planIcao;
@@ -831,7 +832,7 @@ function landingScreen(flight, settings, enroute) {
   const pr = lr?.runways?.find((r) => r.ident === lr.planned) || lr?.runways?.[0];
   const planIcao = flight?.arr?.icao || '';
   const I = {
-    rwy: inp(lr?.planned || o?.destination?.rwy || '', { upper: true, ph: '32L', w: '5.2em' }), elev: inp(round(o?.destination?.elevFt), { type: 'number', w: '6em' }),
+    rwy: inp(getPick(flight, planIcao) || lr?.planned || o?.destination?.rwy || '', { upper: true, ph: '32L', w: '5.2em' }), elev: inp(round(o?.destination?.elevFt), { type: 'number', w: '6em' }),
     lda: inp(round(pr?.lengthFt ? C.conv.ftToM(pr.lengthFt) : ''), { type: 'number', w: '6em' }),
     wind: inp('', { ph: 'HHH/SSgg', max: 13, upper: true }), oat: inp('', { type: 'number' }), qnh: inp('', { type: 'number' }),
     w: inp(weightIn(o?.weights?.ldw ?? null, o?.units || 'kg', u), { type: 'number' }), slope: inp(0, { type: 'number', w: '6em' }),
@@ -853,7 +854,7 @@ function landingScreen(flight, settings, enroute) {
   };
   // como el OPT: en seco no se da crédito a las reversas; con pista no seca, BOTH
   S.cond.addEventListener('change', () => { S.rev.value = S.cond.value === 'dry' ? 'NOCREDIT' : 'BOTH'; });
-  const planLda = round(pr?.lengthFt ? C.conv.ftToM(pr.lengthFt) : ''), planRwy = lr?.planned || o?.destination?.rwy || '', planElev = round(o?.destination?.elevFt);
+  const planLda = round(pr?.lengthFt ? C.conv.ftToM(pr.lengthFt) : ''), planRwy = getPick(flight, planIcao) || lr?.planned || o?.destination?.rwy || '', planElev = round(o?.destination?.elevFt); // la pista elegida en Flight › Pistas manda sobre la de SimBrief
   let icaoNow = () => planIcao;
   const usePr = () => (icaoNow() === planIcao && sameRwy(I.rwy.value, lr?.planned || pr?.ident) ? pr : null);
   const res = h('div', { class: 'opt-res' });

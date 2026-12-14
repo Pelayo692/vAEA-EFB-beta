@@ -5,7 +5,7 @@ import { watchXPlane, sendXPlane, acarsState, sendAcars } from '../xplane.js';
 import { lang } from '../i18n.js';
 import { weightOut, wUnit } from '../fmt.js';
 import { store } from '../store.js';
-import { boardingFinished, buildLoadsheet, addMessage } from '../acars.js';
+import { boardingFinished, buildLoadsheet } from '../acars.js';
 
 const T = (es, en) => (lang === 'en' ? en : es);
 const kg = (v) => `${Math.round(v).toLocaleString(lang === 'en' ? 'en-GB' : 'es-ES')} kg`;
@@ -272,10 +272,9 @@ export function buildGround(flight) {
         (async () => {
           const a = await acarsState(); // CG real del plugin AEA ACARS (independiente de AEA Ground)
           const msg = buildLoadsheet({ flight, board, weightKg, fuelKg, cgMac: a?.cg, cgZ: a?.cgZ, tanks: a?.tanks });
-          store.set({ acars: addMessage(store.get().acars, msg) });
           sendAcars({ from: msg.from, title: msg.title, callsign: msg.callsign, text: msg.text });
         })();
-        toast(T('ACARS: hoja de carga final recibida. Mírala en la CDU (ACARS) y en Zibo › ACARS.', 'ACARS: final loadsheet received. See it on the CDU (ACARS) and in Zibo › ACARS.'), 'ok');
+        toast(T('ACARS: hoja de carga final enviada a la CDU.', 'ACARS: final loadsheet sent to the CDU.'), 'ok');
       }
       prevBoard = s.board;
       refs.paintBoard(s.board);
