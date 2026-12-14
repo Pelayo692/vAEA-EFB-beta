@@ -254,10 +254,10 @@ function airportField(planIcao, I, onAny, restore) {
   return cur;
 }
 
-const windSub = (r, has) => { // componentes en kt → unidad elegida
+const windSub = (r, has, gust = NaN) => { // componentes en kt → unidad elegida
   if (!has) return '';
   const f = (v) => Math.abs(Math.round(UNITS.wind === 'ms' ? v * KT_MS : v));
-  return `${f(r.head)} ${r.head >= 0 ? 'HW' : 'TW'}/${f(r.cross)} XW ${UNIT_LABEL.wind()}`;
+  return `${f(r.head)} ${r.head >= 0 ? 'HW' : 'TW'}/${f(r.cross)} XW ${UNIT_LABEL.wind()}${Number.isFinite(gust) && gust > 0 ? ` G${f(gust)}` : ''}`;
 };
 
 
@@ -611,7 +611,7 @@ function takeoffScreen(flight, settings) {
   const I = {
     rwy: inp(tlr?.planned || o?.origin?.rwy || '', { upper: true, ph: '36L', w: '5.2em' }), elev: inp(round(o?.origin?.elevFt), { type: 'number', w: '6em' }),
     tora: inp(round(pr?.lengthFt ? C.conv.ftToM(pr.lengthFt) : ''), { type: 'number', w: '6em' }),
-    wind: inp('', { ph: 'HHH/SS', max: 13, upper: true }), oat: inp('', { type: 'number' }), qnh: inp('', { type: 'number' }),
+    wind: inp('', { ph: 'HHH/SSGgg', max: 13, upper: true }), oat: inp('', { type: 'number' }), qnh: inp('', { type: 'number' }),
     cg: inp('', { type: 'number' }), w: inp(weightIn(o?.weights?.tow ?? (o?.weights?.zfw && o?.fuel?.takeoff ? o.weights.zfw + o.fuel.takeoff : null), o?.units || 'kg', u), { type: 'number' }),
     cwy: inp(0, { type: 'number', w: '6em' }), swy: inp(0, { type: 'number', w: '6em' }), slope: inp(0, { type: 'number', w: '6em' }),
   };
@@ -779,7 +779,7 @@ function takeoffScreen(flight, settings) {
   const windSubEl = subEl(), oatSub = subEl(), qnhSub = subEl();
   const updWind = () => {
     const hdg = C.runwayHeading(I.rwy.value); const w = wndKt(I.wind);
-    windSubEl.textContent = hdg !== null && ok(w.dir, w.spd) ? windSub(C.windComponents(w.dir, w.spd, hdg), true) : '';
+    windSubEl.textContent = hdg !== null && ok(w.dir, w.spd) ? windSub(C.windComponents(w.dir, w.spd, hdg), true, w.gust) : '';
     updSubs(I, oatSub, qnhSub);
   };
   // Despegue: no se calcula (ni avisa) mientras se escribe; solo al pulsar CALC. Al cambiar un dato se borra el resultado anterior.
@@ -833,7 +833,7 @@ function landingScreen(flight, settings, enroute) {
   const I = {
     rwy: inp(lr?.planned || o?.destination?.rwy || '', { upper: true, ph: '32L', w: '5.2em' }), elev: inp(round(o?.destination?.elevFt), { type: 'number', w: '6em' }),
     lda: inp(round(pr?.lengthFt ? C.conv.ftToM(pr.lengthFt) : ''), { type: 'number', w: '6em' }),
-    wind: inp('', { ph: 'HHH/SS', max: 13, upper: true }), oat: inp('', { type: 'number' }), qnh: inp('', { type: 'number' }),
+    wind: inp('', { ph: 'HHH/SSGgg', max: 13, upper: true }), oat: inp('', { type: 'number' }), qnh: inp('', { type: 'number' }),
     w: inp(weightIn(o?.weights?.ldw ?? null, o?.units || 'kg', u), { type: 'number' }), slope: inp(0, { type: 'number', w: '6em' }),
     vrefAdd: inp('5', { type: 'number' }),
   };
@@ -953,7 +953,7 @@ function landingScreen(flight, settings, enroute) {
   I.rwy.addEventListener('input', applyDbL);
   rwySel.addEventListener('change', () => { I.rwy.value = rwySel.value; I.rwy.dispatchEvent(new Event('input')); });
   const windSubEl = subEl(), oatSub = subEl(), qnhSub = subEl();
-  const updWind = () => { const hdg = C.runwayHeading(I.rwy.value); const w = wndKt(I.wind); windSubEl.textContent = hdg !== null && ok(w.dir, w.spd) ? windSub(C.windComponents(w.dir, w.spd, hdg), true) : ''; updSubs(I, oatSub, qnhSub); };
+  const updWind = () => { const hdg = C.runwayHeading(I.rwy.value); const w = wndKt(I.wind); windSubEl.textContent = hdg !== null && ok(w.dir, w.spd) ? windSub(C.windComponents(w.dir, w.spd, hdg), true, w.gust) : ''; updSubs(I, oatSub, qnhSub); };
   const onAny = () => { updWind(); clearRes(); };
   [...Object.values(I), ...Object.values(S)].forEach((el) => { el.addEventListener('input', onAny); el.addEventListener('change', onAny); });
   icaoNow = airportField(planIcao, I, onAny, (blank) => { I.rwy.value = blank ? '' : planRwy; I.lda.value = blank ? '' : planLda; I.elev.value = blank ? '' : planElev; I.slope.value = 0; applyDbL(); });
