@@ -246,7 +246,7 @@ export function computeLanding(i) {
   };
   // CAT III autoland (FPPM): la LDA efectiva se divide por 1,15 (frenada media o mejor) o 1,3
   const ldaEff = cat === 'CAT3' && !enroute ? ldaM / (['dry', 'good', 'medium', '6', '5', '4', '3'].includes(cond) ? 1.15 : 1.3) : ldaM;
-  const softestAt = (f) => ['1', '2', '3', 'MAX', 'MANUAL'].findIndex((b) => reqOf(b, f) <= ldaEff * 0.95);
+  const softestAt = (f) => ['1', '2', '3', 'MAX', 'MANUAL'].findIndex((b) => reqOf(b, f) <= ldaEff);
   const s30 = softestAt(30), s40 = softestAt(40);
   const flap = nncCfg ? (nncCfg.flap || nncCfg.vrefBase || 30) : flapIn === 'OPT' || !flapIn
     ? (((s30 >= 3) && s40 >= 0 && s40 < 3) || (s30 < 0 && reqOf('MANUAL', 40) < reqOf('MANUAL', 30)) ? 40 : 30) : flapIn;
