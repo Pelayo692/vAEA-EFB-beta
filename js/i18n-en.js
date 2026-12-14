@@ -162,6 +162,8 @@ export const EN = {
   'En tierra': 'On ground',
   // AEA Connect
   'AEA Connect': 'AEA Connect',
+  'Copiar enlace de descarga': 'Copy download link', 'Enlace de descarga copiado': 'Download link copied',
+  'Desde el iPad del Zibo no se puede descargar: copia el enlace y ábrelo en el navegador del ordenador, o abre esta misma página de Ajustes en el ordenador y dale a Descargar.': 'It cannot be downloaded from the Zibo iPad: copy the link and open it in the computer browser, or open this same Settings page on the computer and tap Download.',
   'Programa de Windows que lleva la posición de X-Plane 12 o MSFS a la EFB. Se instala una vez y se conecta solo cada vez que abres el simulador.': 'Windows program that brings the position from X-Plane 12 or MSFS to the EFB. You install it once and it connects by itself every time you open the simulator.',
   'Tu código de emparejamiento': 'Your pairing code', 'Con este código AEA Connect sabe que la posición es tuya.': 'With this code AEA Connect knows the position is yours.',
   'Descarga AEA Connect y ábrelo en el ordenador del simulador.': 'Download AEA Connect and open it on the simulator computer.',
