@@ -352,15 +352,7 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '', recAb 
   // bocas de salida en cada borde: ahí se interrumpe la línea de borde de la pista
   const mouths = { L: [], R: [] };
   for (const g of [...above, ...below]) if (g.side) mouths[g.side].push([sx(g.dist) - 20, sx(g.dist) + 20]);
-  const edgeLine = (y, side) => {
-    let segs = '', from = X0;
-    for (const [a, b] of mouths[side].sort((p, q) => p[0] - q[0])) {
-      if (a > from) segs += `<line x1="${from}" y1="${y}" x2="${Math.min(a, endX)}" y2="${y}" stroke="#fff" stroke-width="1.2" opacity=".92"/>`;
-      from = Math.max(from, b);
-    }
-    if (from < endX) segs += `<line x1="${from}" y1="${y}" x2="${endX}" y2="${y}" stroke="#fff" stroke-width="1.2" opacity=".92"/>`;
-    return segs;
-  };
+  const edgeLine = (y, side) => `<line x1="${X0}" y1="${y}" x2="${endX}" y2="${y}" stroke="#fff" stroke-width="1.2" opacity=".92"/>`;
   // Marcas según EASA (brief de Pelayo): 12 franjas de umbral en pista de 45 m; aiming point de dos barras
   // 45x6 m con 18 m de separación interior, a la distancia de tabla según LDA; TDZ patrón B cada 150 m
   // (dos barras por lado, una sola en el último par), omitiendo el par que cae junto al aiming point.
@@ -898,7 +890,7 @@ function landingScreen(flight, settings, enroute) {
     const ownRec = RWY?.[icaoNow()]?.[I.rwy.value];
     const exits = [
       ...(recipRec?.intx || []).map((x) => ({ id: x.id, dist: x.lda - dthrL, side: x.side === 'L' ? 'R' : x.side === 'R' ? 'L' : null })),
-      ...(ownRec?.intx || []).filter((x) => x.use === 'L').map((x) => ({ id: x.id, dist: x.lda - dthrL, side: x.side || null })),
+      ...(ownRec?.intx || []).filter((x) => x.use === 'L' && x.lda - dthrL >= lda - 60).map((x) => ({ id: x.id, dist: x.lda - dthrL, side: x.side || null })),
     ].filter((x, i, a) => x.dist > 0 && x.dist <= lda && a.findIndex((y) => y.id === x.id && y.side === x.side) === i).sort((a, b) => a.dist - b.dist);
     // Luz en el aeropuerto ahora mismo (posición + sol): de noche el gráfico enciende las luces de pista
     const apos = APOS?.[icaoNow()];
