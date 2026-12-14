@@ -889,8 +889,8 @@ function landingScreen(flight, settings, enroute) {
     const dthrL = RWY?.[icaoNow()]?.[I.rwy.value]?.dthr || 0;
     const ownRec = RWY?.[icaoNow()]?.[I.rwy.value];
     const exits = [
-      ...(recipRec?.intx || []).map((x) => ({ id: x.id, dist: x.lda - dthrL, side: x.side === 'L' ? 'R' : x.side === 'R' ? 'L' : null })),
-      ...(ownRec?.intx || []).filter((x) => x.use === 'L' && x.lda - dthrL >= lda - 60).map((x) => ({ id: x.id, dist: x.lda - dthrL, side: x.side || null })),
+      ...(recipRec?.intx || []).filter((x) => ['LEMD','LEVX'].includes(icaoNow()) || x.use === 'T').map((x) => ({ id: x.id, dist: x.lda - dthrL, side: x.side === 'L' ? 'R' : x.side === 'R' ? 'L' : null })),
+      ...(ownRec?.intx || []).filter((x) => ['LEMD','LEVX'].includes(icaoNow()) && x.use === 'L' && x.lda - dthrL >= lda - 60).map((x) => ({ id: x.id, dist: x.lda - dthrL, side: x.side || null })),
     ].filter((x, i, a) => x.dist > 0 && x.dist <= lda && a.findIndex((y) => y.id === x.id && y.side === x.side) === i).sort((a, b) => a.dist - b.dist);
     // Luz en el aeropuerto ahora mismo (posición + sol): de noche el gráfico enciende las luces de pista
     const apos = APOS?.[icaoNow()];
@@ -930,7 +930,7 @@ function landingScreen(flight, settings, enroute) {
     if (S.cat.value === 'CAT3' && !enroute && r.ldaEff < lda)
       notes.append(h('div', { class: 'opt-info' }, T(`CAT III: LDA efectiva ${fmtNum(r.ldaEff)} m (factor FPPM).`, `CAT III: effective LDA ${fmtNum(r.ldaEff)} m (FPPM factor).`)));
     if (!r.tables) notes.append(h('div', { class: 'opt-warn' }, T('Faltan las tablas de aterrizaje: las distancias son aproximadas y pueden quedarse cortas. Carga el perf-fcom.json actualizado con el botón CARGAR de arriba.', 'The landing tables are missing: distances are approximate and may be too short. Load the updated perf-fcom.json with the LOAD button above.')));
-    notes.append(h('div', { class: 'opt-info' }, T('Esto no es el OPT real, solo para simulación.', 'This is not the real OPT, just for simulation.')));
+    notes.append(h('div', { class: 'opt-info', style: 'font-weight:700' }, T('Esto no es el OPT real, solo para simulación. Las taxiways enseñadas (en Landing Performance) no son todas, son algunas para tener referencias.', 'This is not the real OPT, just for simulation. The taxiways shown (in Landing Performance) are not all of them, just some for reference.')));
   };
   const rwySel = h('select', { class: 'opt-in opt-sel', 'aria-label': 'RWY' });
   const rows = {};
