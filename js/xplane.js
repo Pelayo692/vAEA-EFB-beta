@@ -78,3 +78,16 @@ export async function sendXPlane(msg) {
     again(); return r.ok;
   } catch { return false; }
 }
+
+/** Plugin AEA ACARS (independiente de AEA Ground, puerto propio): estado con CG real y envío del telex a la CDU.
+ *  Es local: solo responde si la EFB está en el ordenador del simulador o en el iPad del Zibo. */
+const ACARS_LOCAL = 'http://127.0.0.1:8766';
+export async function acarsState() {
+  try { return await getJson(`${ACARS_LOCAL}/state`, {}, 1500); } catch { return null; }
+}
+export async function sendAcars(msg) {
+  try {
+    const r = await fetch(`${ACARS_LOCAL}/do`, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ a: 'acars', ...msg }) });
+    return r.ok;
+  } catch { return false; }
+}

@@ -1,0 +1,85 @@
+// ACARS propio de Virtual Air Europa (sin Hoppie). Fase 1: bandeja local persistente en la EFB;
+// el mensaje de hoja de carga se genera al acabar el embarque en Ground. El envío compañía→piloto
+// por servidor y la escritura en la MCDU del Zibo quedan para fases siguientes.
+const num = (v) => (Number.isFinite(Number(v)) && v != null ? Number(v) : null);
+const kg = (v) => (v == null ? null : Math.round(v));
+
+/** ¿Acaba de terminar el embarque? Transición activo→parado con los objetivos alcanzados y algo embarcado. */
+export function boardingFinished(prev, next) {
+  if (!prev?.active || !next || next.active) return false;
+  const paxT = num(next.paxTarget) ?? num(prev.paxTarget) ?? 0;
+  const cargoT = num(next.cargoTarget) ?? num(prev.cargoTarget) ?? 0;
+  if (paxT <= 0 && cargoT <= 0) return false; // vaciar el avión no genera hoja de carga
+  return (num(next.pax) ?? 0) >= paxT && (num(next.cargo) ?? 0) >= cargoT - 1;
+}
+
+/**
+ * Mensaje FINAL LOADSHEET con los datos reales del avión al acabar el embarque.
+ * weightKg/fuelKg vienen del plugin (peso bruto y combustible a bordo, kg);
+ * cgMac es el CG real del avión en %MAC (dataref cg_offset_z_mac vía plugin);
+ * el trim solo se incluye si consta en el vuelo/plan.
+ */
+export function buildLoadsheet({ flight = null, board = {}, weightKg = null, fuelKg = null, cgMac = null, cgZ = null, tanks = null, at = Date.now() } = {}) {
+  const gross = num(weightKg), fuel = num(fuelKg);
+  const zfw = gross != null && fuel != null ? gross - fuel : null;
+  const taxiRaw = num(flight?.ofp?.fuel?.taxi);
+  const taxi = taxiRaw == null ? null : (flight?.ofp?.units === 'lb' ? taxiRaw * 0.45359237 : taxiRaw);
+  const tow = gross == null ? null : gross - (taxi ?? 0);
+  // TOW CG real: CG actual del avión (%MAC) menos el combustible de rodaje.
+  // Se quita el taxi fuel del momento longitudinal (centro primero, luego alas a partes iguales,
+  // como quema en rodaje) y el desplazamiento en metros se pasa a %MAC (MAC 737NG = 3,957 m).
+  // Sin datos de depósitos/brazos no se inventa: no sale CG.
+  const towCg = (() => {
+    const cg = num(cgMac), z = num(cgZ), tx = taxi ?? 0;
+    if (cg == null || gross == null) return null;
+    if (tx <= 0) return cg;
+    if (z == null || !Array.isArray(tanks) || tanks.some((t) => num(t?.z) == null)) return null;
+    let rest = tx, moment = 0;
+    const order = [1, 0, 2]; // centro, izquierda, derecha
+    const avail = order.map((i) => Math.max(0, num(tanks[i]?.kg) ?? 0));
+    const take = [0, 0, 0];
+    take[0] = Math.min(rest, avail[0]); rest -= take[0];
+    const wing = Math.min(rest, avail[1] + avail[2]);
+    take[1] = Math.min(avail[1], wing / 2); take[2] = Math.min(avail[2], wing - take[1]);
+    rest -= take[1] + take[2];
+    if (rest > 1) return null; // no hay combustible bastante en los depósitos leídos
+    order.forEach((ti, k) => { moment += take[k] * num(tanks[ti].z); });
+    const zTow = (gross * z - moment) / (gross - tx);
+    return cg + ((zTow - z) / 3.957) * 100;
+  })();
+  const trim = num(flight?.trim) ?? num(flight?.ofp?.trim) ?? num(flight?.ofp?.weights?.trim);
+  const callsign = String(flight?.callsign || '').trim();
+  const dep = flight?.dep?.icao || '', arr = flight?.arr?.icao || '';
+  const lines = [
+    'FINAL LOADSHEET',
+    ...(callsign || dep ? [`${callsign}${dep && arr ? ` ${dep}-${arr}` : ''}`.trim()] : []),
+    ...(zfw != null ? [`ZFW ${kg(zfw)} KG`] : []),
+    ...(tow != null ? [`TOW ${kg(tow)} KG${towCg != null ? ` CG ${towCg.toFixed(1)}` : ''}`] : []),
+    ...(fuel != null ? [`FUEL ${kg(fuel)} KG`] : []),
+    ...(trim != null ? [`TRIM ${trim.toFixed(1)}`] : []),
+    `PAX ${Math.round(num(board.pax) ?? 0)}`,
+    `CARGO ${kg(num(board.cargo) ?? 0)} KG`,
+    'BOARDING COMPLETE',
+  ];
+  return {
+    id: `ls-${at}`,
+    kind: 'loadsheet',
+    from: 'OPS',
+    title: 'FINAL LOADSHEET',
+    at,
+    read: false,
+    callsign, dep, arr,
+    zfwKg: kg(zfw), towKg: kg(tow), fuelKg: kg(fuel), trim, towCg,
+    pax: Math.round(num(board.pax) ?? 0), cargoKg: kg(num(board.cargo) ?? 0),
+    text: lines.join('\n'),
+  };
+}
+
+/** Añade un mensaje a la bandeja (más reciente primero, máximo 50, sin duplicar id). */
+export function addMessage(inbox, msg) {
+  const list = Array.isArray(inbox) ? inbox : [];
+  if (list.some((m) => m.id === msg.id)) return list;
+  return [msg, ...list].slice(0, 50);
+}
+
+export const unreadCount = (inbox) => (Array.isArray(inbox) ? inbox.filter((m) => !m.read).length : 0);

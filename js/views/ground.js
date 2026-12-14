@@ -1,10 +1,11 @@
 // Sección «Ground» de la app Zibo: diagrama cenital del B737-800 con puertas y equipos de handling que se pueden accionar.
 import { h, svg, toast } from '../util.js';
 import { panel, note } from '../ui.js';
-import { watchXPlane, sendXPlane } from '../xplane.js';
+import { watchXPlane, sendXPlane, acarsState, sendAcars } from '../xplane.js';
 import { lang } from '../i18n.js';
 import { weightOut, wUnit } from '../fmt.js';
 import { store } from '../store.js';
+import { boardingFinished, buildLoadsheet, addMessage } from '../acars.js';
 
 const T = (es, en) => (lang === 'en' ? en : es);
 const kg = (v) => `${Math.round(v).toLocaleString(lang === 'en' ? 'en-GB' : 'es-ES')} kg`;
@@ -32,6 +33,7 @@ const STAB_R = 'M329 500L404 536L406 548L329 534Z';
 export function buildGround(flight) {
   const root = h('div', { class: 'gd' });
   const refs = { eq: {}, door: {} };
+  let prevBoard = null; // para detectar el fin del embarque y mandar la hoja de carga por ACARS
   let stop = null;
 
   const act = async (msg, okText) => {
@@ -133,7 +135,7 @@ export function buildGround(flight) {
     const v = Number(refs.custom.value);
     if (!Number.isFinite(v) || v <= 0) { toast(T('Escribe la cantidad de combustible que quieres.', 'Enter the amount of fuel you want.'), 'error'); refs.custom.focus(); return; }
     const k = Math.min(TOTAL_MAX, toKg(v));
-    act({ a: 'fuel', kg: Math.round(k) }, `${T('Camión pedido', 'Truck requested')}: ${shown(k).toLocaleString(lang === 'en' ? 'en-GB' : 'es-ES')} ${unit}`);
+    act({ a: 'fuel', kg: Math.round(k), speed: store.get().settings.groundFuelSpeed === 'long' ? 'long' : 'real' }, `${T('Camión pedido', 'Truck requested')}: ${shown(k).toLocaleString(lang === 'en' ? 'en-GB' : 'es-ES')} ${unit}`);
   };
   refs.custom.addEventListener('keydown', (e) => { if (e.key === 'Enter') requestCustom(); });
   refs.list = h('div', { class: 'gd-legend' });
@@ -145,7 +147,9 @@ export function buildGround(flight) {
   let planHold = null;
   if (ofpW.payload != null && ofpW.pax != null && ofpW.paxWeight) planHold = Math.max(0, Math.round(toKgOfp(ofpW.payload - ofpW.pax * ofpW.paxWeight)));
   else if (ofpW.cargo != null) planHold = Math.round(toKgOfp((ofpW.cargo || 0) + (ofpW.bags || 0) * (ofpW.bagWeight || 0)));
-  let speed = 'real';
+  const gs = store.get().settings;
+  let speed = ['real', 'fast', 'instant'].includes(gs.groundBoardSpeed) ? gs.groundBoardSpeed : 'real';
+  const catSpeed = ['real', 'fast', 'instant'].includes(gs.groundCateringSpeed) ? gs.groundCateringSpeed : 'real';
   refs.bPax = h('input', { class: 'gd-in', type: 'number', inputmode: 'numeric', min: '0', max: '400', step: '1', placeholder: String(planPax ?? 150), 'aria-label': T('Pasajeros', 'Passengers') });
   refs.bCargo = h('input', { class: 'gd-in', type: 'number', inputmode: 'numeric', min: '0', step: '100', placeholder: String(shown(planHold ?? 2000)), 'aria-label': T('Carga', 'Cargo') });
   refs.bSpeed = h('div', { class: 'gd-seg', role: 'group', 'aria-label': T('Velocidad', 'Speed') }, [['real', T('Realista', 'Realistic')], ['fast', T('Rápido', 'Fast')], ['instant', T('Instantáneo', 'Instant')]].map(([v, l]) =>
@@ -172,7 +176,7 @@ export function buildGround(flight) {
       h('button', { class: 'btn', type: 'button', onClick: () => fromInputs('all') }, T('Todo', 'All')),
       h('button', { class: 'btn', type: 'button', onClick: () => fromInputs('pax') }, T('Solo pasajeros', 'Passengers only')),
       h('button', { class: 'btn', type: 'button', onClick: () => fromInputs('cargo') }, T('Solo carga', 'Cargo only')),
-      h('button', { class: 'btn', type: 'button', onClick: () => act({ a: 'catering', speed }, T('Catering en marcha: puerta R2 abierta.', 'Catering started: door R2 open.')) }, T('Catering (R2)', 'Catering (R2)')),
+      h('button', { class: 'btn', type: 'button', onClick: () => act({ a: 'catering', speed: catSpeed }, T('Catering en marcha: puerta R2 abierta.', 'Catering started: door R2 open.')) }, T('Catering (R2)', 'Catering (R2)')),
       h('button', { class: 'btn ghost', type: 'button', onClick: () => board('all', 0, 0, T('Desembarcando.', 'Deboarding.')) }, T('Vaciar avión', 'Empty aircraft')),
       h('button', { class: 'btn ghost', type: 'button', onClick: () => act({ a: 'board_stop' }, T('Embarque detenido.', 'Boarding stopped.')) }, T('Parar', 'Stop'))));
   const bar = (label, now, tgt, max, txt) => h('div', { class: 'gd-brow' }, h('div', { class: 'gd-bhead' }, h('span', {}, label), h('b', {}, txt)),
@@ -212,7 +216,7 @@ export function buildGround(flight) {
     panel(T('Combustible', 'Fuel'), h('div', { class: 'stack' },
       refs.fuelTxt, refs.fuelBar, refs.fuelSub,
       planKg
-        ? h('button', { class: 'btn primary', type: 'button', onClick: () => { refs.custom.value = String(shown(planKg)); act({ a: 'fuel', kg: planKg }, T('Camión pedido con el combustible del plan.', 'Truck requested with the planned fuel.')); } }, `${T('Combustible del plan', 'Planned fuel')} · ${kg(planKg)}`)
+        ? h('button', { class: 'btn primary', type: 'button', onClick: () => { refs.custom.value = String(shown(planKg)); act({ a: 'fuel', kg: planKg, speed: store.get().settings.groundFuelSpeed === 'long' ? 'long' : 'real' }, T('Camión pedido con el combustible del plan.', 'Truck requested with the planned fuel.')); } }, `${T('Combustible del plan', 'Planned fuel')} · ${kg(planKg)}`)
         : h('p', { class: 'muted' }, T('Sin plan de SimBrief no hay cantidad predeterminada.', 'Without a SimBrief plan there is no default amount.')),
       h('div', { class: 'gd-custom' }, refs.custom, h('span', { class: 'gd-unit' }, unit), h('button', { class: 'btn', type: 'button', onClick: requestCustom }, T('Pedir esta cantidad', 'Request this amount'))))),
     panel(T('Plan en el Zibo', 'Plan on the Zibo'), refs.upState),
@@ -261,7 +265,21 @@ export function buildGround(flight) {
     refs.txtL.textContent = kg(f.left); refs.txtR.textContent = kg(f.right); refs.txtC.textContent = f.center > 1 ? kg(f.center) : '';
     refs.fuelTxt.replaceChildren(h('b', {}, kg(f.total)), f.req > 0 ? h('span', { class: 'muted' }, ` → ${kg(f.req)} ${T('pedidos', 'requested')}`) : '', f.truck ? h('span', { class: 'gd-truck' }, ` · ${T('camión en el avión', 'truck at the aircraft')}`) : '');
     refs.cat = s.catering;
-    if (s.board) refs.paintBoard(s.board);
+    if (s.board) {
+      if (boardingFinished(prevBoard, s.board)) {
+        const board = s.board, weightKg = s.weight, fuelKg = f.total;
+        prevBoard = s.board;
+        (async () => {
+          const a = await acarsState(); // CG real del plugin AEA ACARS (independiente de AEA Ground)
+          const msg = buildLoadsheet({ flight, board, weightKg, fuelKg, cgMac: a?.cg, cgZ: a?.cgZ, tanks: a?.tanks });
+          store.set({ acars: addMessage(store.get().acars, msg) });
+          sendAcars({ from: msg.from, title: msg.title, callsign: msg.callsign, text: msg.text });
+        })();
+        toast(T('ACARS: hoja de carga final recibida. Mírala en la CDU (ACARS) y en Zibo › ACARS.', 'ACARS: final loadsheet received. See it on the CDU (ACARS) and in Zibo › ACARS.'), 'ok');
+      }
+      prevBoard = s.board;
+      refs.paintBoard(s.board);
+    }
     refs.paintUplink(s.uplink);
     refs.fuelBar.firstChild.style.width = `${Math.min(100, (f.total / TOTAL_MAX) * 100)}%`;
     refs.fuelBar.lastChild.style.left = f.req > 0 ? `${Math.min(100, (f.req / TOTAL_MAX) * 100)}%` : '-10px';

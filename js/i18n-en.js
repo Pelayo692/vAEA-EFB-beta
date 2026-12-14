@@ -160,6 +160,19 @@ export const EN = {
   'Sin METAR': 'No METAR',
   'Ahora': 'Now',
   'En tierra': 'On ground',
+  // ACARS
+  'Sin mensajes todavía. Al acabar el embarque en Ground te llegará aquí y a la CDU la hoja de carga final.': 'No messages yet. When boarding finishes in Ground, the final loadsheet will arrive here and on the CDU.',
+  'ACARS: hoja de carga final recibida. Mírala en la CDU (ACARS) y en Zibo › ACARS.': 'ACARS: final loadsheet received. See it on the CDU (ACARS) and in Zibo › ACARS.',
+  'Enviar hoja de carga ahora': 'Send loadsheet now',
+  'Sin datos del avión: abre X-Plane con el plugin AEA ACARS.': 'No aircraft data: open X-Plane with the AEA ACARS plugin.',
+  'ACARS: hoja de carga enviada a la CDU y a la bandeja.': 'ACARS: loadsheet sent to the CDU and the inbox.',
+  'Hoja en la bandeja, pero el plugin AEA ACARS no responde para la CDU.': 'Loadsheet in the inbox, but the AEA ACARS plugin is not responding for the CDU.',
+  'NUEVO': 'NEW', 'confirmado': 'acknowledged',
+  'También enviado a la CDU del Zibo (página ACARS).': 'Also sent to the Zibo CDU (ACARS page).',
+  // Ground (ajustes)
+  'Embarque': 'Boarding', 'Repostaje': 'Refuelling', 'Catering': 'Catering',
+  'Realista': 'Realistic', 'Rápido': 'Fast', 'Instantáneo': 'Instant', 'Real': 'Real', 'Largo': 'Long',
+  'Son los tiempos por defecto en Zibo › Ground. Repostaje «Largo» pide el combustible poco a poco para que el camión tarde más.': 'These are the default timings in Zibo › Ground. “Long” refuelling requests the fuel gradually so the truck takes longer.',
   // AEA Connect
   'AEA Connect': 'AEA Connect',
   'Copiar enlace de descarga': 'Copy download link', 'Enlace de descarga copiado': 'Download link copied',

@@ -8,7 +8,6 @@ const DEFAULTS = {
   settings: {
     lang: 'es',             // es | en
     theme: 'auto',          // auto | night | day
-    brightness: 100,        // 3–100: brillo de la pantalla de la EFB (100 = sin atenuar)
     weight: 'kg',           // kg | lb
     pressure: 'hpa',        // hpa | inhg
     simbriefUser: '',
@@ -16,6 +15,9 @@ const DEFAULTS = {
     telemetryMode: isDesktopDevice() ? 'off' : 'cloud',   // off | demo | cloud | bridge (en móvil y tablet, por defecto la nube)
     bridgeUrl: '',
     demoSpeed: 20,
+    groundBoardSpeed: 'real',   // real | fast | instant (Ajustes › Ground)
+    groundFuelSpeed: 'real',    // real | long
+    groundCateringSpeed: 'real', // real | fast | instant
     mapFollow: true,
     hiddenBookings: [], dismissedNewer: 0,     // reservas de vAMSYS que el piloto ha quitado de la EFB (la reserva sigue en vAMSYS)
     dismissedOfp: 0,        // plan de SimBrief (fecha de generación) que el piloto ha quitado: no se vuelve a cargar solo
@@ -27,6 +29,7 @@ const DEFAULTS = {
   cgLimits: {},             // { [tipoAeronave]: {fwd, aft} } límites de CG introducidos por el piloto
   signs: {},                // { [flightKey|plan]: { at, name, img } } firmas del briefing
   rwyPick: {},              // { [flightKey|plan]: { [icao]: pista } } pista que el piloto elige en Pistas
+  acars: [],                // bandeja ACARS: mensajes de compañía (hoja de carga al acabar el embarque…)
   demo: false,
 };
 
@@ -47,6 +50,7 @@ const state = {
   cgLimits: saved.cgLimits || {},
   signs: saved.signs || {},
   rwyPick: saved.rwyPick || {},
+  acars: Array.isArray(saved.acars) ? saved.acars : [],
   demo: !!saved.demo,
   pilot: null,        // no se persiste (se vuelve a pedir a vAMSYS)
   bookings: [],       // idem
@@ -59,8 +63,8 @@ function flush() {
   clearTimeout(pending);
   pending = null;
   try {
-    const { settings, flight, checklist, cgLimits, signs, rwyPick, demo } = state;
-    localStorage.setItem(KEY, JSON.stringify({ settings, flight, checklist, cgLimits, signs, rwyPick, demo }));
+    const { settings, flight, checklist, cgLimits, signs, rwyPick, acars, demo } = state;
+    localStorage.setItem(KEY, JSON.stringify({ settings, flight, checklist, cgLimits, signs, rwyPick, acars, demo }));
   } catch { /* sin almacenamiento: la app sigue funcionando en memoria */ }
 }
 

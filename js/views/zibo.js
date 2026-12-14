@@ -1,16 +1,17 @@
-// App «Zibo»: herramientas del Zibo 737-800 dentro del simulador. Hoy tiene Ground; la MCDU y el ACARS irán como secciones nuevas.
+// App «Zibo»: herramientas del Zibo 737-800 dentro del simulador. Ground y ACARS (bandeja); la MCDU irá como sección nueva.
 import { h, clear, icon } from '../util.js';
 import { lang } from '../i18n.js';
 import { getSign } from '../signature.js';
 import { openBriefing } from './flight.js';
 import { buildGround } from './ground.js';
+import { buildAcars } from './acars.js';
 import { buildXpExplorer } from './xpexplorer.js';
 
 const T = (es, en) => (lang === 'en' ? en : es);
 
 // Ground necesita un vuelo con el briefing firmado (cuarto valor); el explorador de X-Plane no.
 const DEV_TOOLS = false;   // el explorador de X-Plane es una herramienta de pruebas: oculto de momento (ponlo en true para volver a verlo)
-const SECTIONS = [['ground', 'Ground', (flight) => buildGround(flight), true], ...(DEV_TOOLS ? [['xplane', 'X-Plane', () => buildXpExplorer(), false]] : [])];
+const SECTIONS = [['ground', 'Ground', (flight) => buildGround(flight), true], ['acars', 'ACARS', () => buildAcars(), false], ...(DEV_TOOLS ? [['xplane', 'X-Plane', () => buildXpExplorer(), false]] : [])];
 let sel = 'ground';
 
 export function mount(root, ctx) {
