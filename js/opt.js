@@ -258,7 +258,7 @@ export function computeLanding(i) {
   const list = order.map((b) => ({ ab: b, real: Math.round(dist(b, flap, wind.head)), req: Math.round(reqOf(b, flap)), cool: fcom?.cooling ? fcom.cooling({ wKg, oatC: oat, paFt: pa0, speedKt: vref - (wind.head >= 0 ? wind.head / 2 : wind.head * 1.5), ab: b, rev: true, brakes }) : brakeCooling({ wKg, vappKt: vapp, ab: b, oatC: oat }) }));
   // Recomendado: la frenada más suave que cabe (de menos a más: 1, 2, 3, MAX, MANUAL); si ninguna cabe, MAX MANUAL
   const pick = ab !== 'OPT' ? (list.find((r) => r.ab === ab) || list[0])
-    : (['1', '2', '3', 'MAX', 'MANUAL'].map((b) => list.find((r) => r.ab === b)).filter(Boolean).find((r) => r.req <= ldaEff * 0.95) || list[0]);
+    : (['1', '2', '3', 'MAX', 'MANUAL'].map((b) => list.find((r) => r.ab === b)).filter(Boolean).find((r) => r.req <= ldaEff) || list[0]);
   const leverLabel = (id) => id.includes('flap-lever-15-or-25') ? '15/25' : id.includes('flap-lever-30') ? '30' : id.includes('flap-lever-15') ? '1-15' : id.includes('indicated-flaps-15') ? '1-15' : id.includes('indicated-flaps-30') ? '15-30' : id.includes('indicated-flaps-40') ? '30-40' : 'UP';
   return { flapLabel: nncCfg ? (nncCfg.flap ? String(nncCfg.flap) : leverLabel(nncCfg.id)) : String(flap), nncName: nncCfg?.name || null,
     vrefBase: nncCfg ? (nncCfg.vrefBase || flap) : flap, vrefNncAdd: nncCfg?.vrefAdd || 0,
