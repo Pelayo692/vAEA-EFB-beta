@@ -2368,3 +2368,8 @@ button.lb-row:hover { background: color-mix(in srgb, var(--accent) 7%, transpare
 .in-sim, .in-sim body { background: #04070d; }
 .in-sim #root { padding: 10px; }
 .in-sim #app { border-radius: 22px; overflow: hidden; }
+
+/* Ahorro de FPS en el simulador (v1.0.229): sin transiciones continuas en la barra de vuelo y animaciones del tiempo a pasos */
+.in-sim .fl-bar, .in-sim .fl-bar * { transition: none !important; }
+.in-sim .wk-flow { animation-timing-function: steps(30) !important; }
+.in-sim .wk-sc-vrb { animation-timing-function: steps(64) !important; }

@@ -283,7 +283,13 @@ export function mount(root, ctx) {
     ftCell.hidden = ft === null; if (ft !== null) hud.ft.textContent = fmtDur(ft);
     hud.hdg.textContent = Number.isFinite(d.hdg) ? `${String(Math.round(d.hdg) % 360).padStart(3, '0')}°` : '–';
     hud.gs.textContent = `${fmtNum(d.gsKt)} kt`; hud.alt.textContent = fmtAlt(d.altFt);
-    if (follow) map.panTo([d.lat, d.lon], { animate: true, duration: 0.8, easeLinearity: 1 });
+    if (follow) {
+      if (document.documentElement.classList.contains('in-sim')) {
+        // en el simulador no se anima el desplazamiento cada segundo: solo se recentra cuando el avión se va del centro
+        const sz = map.getSize(), c = map.latLngToContainerPoint([d.lat, d.lon]);
+        if (Math.abs(c.x - sz.x / 2) > sz.x * .22 || Math.abs(c.y - sz.y / 2) > sz.y * .22) map.panTo([d.lat, d.lon], { animate: false });
+      } else map.panTo([d.lat, d.lon], { animate: true, duration: 0.8, easeLinearity: 1 });
+    }
   };
   const off = telemetry.subscribe(update);
   update();

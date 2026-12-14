@@ -164,8 +164,8 @@ export function flightMap({ pos, iata, city, aspect = 2.35, fullscreen = false, 
     const pid = `${id}-fp${++seq}`;
     const glyph = svg('g', {}, svg('path', { d: PLANE, fill: '#fff', stroke: '#1a2350', 'stroke-width': 1.1, 'stroke-linejoin': 'round' }));
     const path = svg('path', { id: pid, d: line(pa, pb), fill: 'none', stroke: 'none' });
-    if (reduce()) {
-      // en movimiento reducido el avión se queda posado en el destino
+    if (reduce() || document.documentElement.classList.contains('in-sim')) {
+      // en movimiento reducido (y en el simulador, para ahorrar FPS) el avión se queda posado en el destino
       const outer = svg('g', { transform: `translate(${pb[0].toFixed(2)} ${pb[1].toFixed(2)})` }, glyph);
       planeG.append(path, outer);
     } else {

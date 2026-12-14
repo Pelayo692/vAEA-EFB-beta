@@ -12,6 +12,7 @@ export function applyBrightness() {
   let d = document.getElementById('dim-layer');
   if (!d) { d = document.createElement('div'); d.id = 'dim-layer'; document.body.append(d); }
   d.style.opacity = String(((100 - level()) / 100) * 0.985);
+  d.style.display = level() >= 100 ? 'none' : '';
   if (range) { range.value = level(); val.textContent = `${level()}%`; }
 }
 

@@ -65,7 +65,8 @@ export function mount(root, ctx) {
     add('vuelo', panel('Tablas FCOM (perf-fcom)', h('div', { class: 'stack' },
       h('span', { class: 'muted' }, perfEstado),
       h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onClick: () => perfFile.click() }, 'Cargar perf-fcom.json'), perfFile))));
-    loadPerfDb().then(() => { if (!perfMeta() || !getFcom()) render(); });
+    const perfAntes = `${!!perfMeta()}|${!!getFcom()}`;
+    loadPerfDb().then(() => { if (`${!!perfMeta()}|${!!getFcom()}` !== perfAntes) render(); });
 
     // SimBrief
     const sb = textInput(s.simbriefUser, { placeholder: 'Usuario o ID numérico', onInput: (e) => store.setSettings({ simbriefUser: e.target.value.trim() }) });
