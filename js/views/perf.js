@@ -890,7 +890,7 @@ function landingScreen(flight, settings, enroute) {
     const ownRec = RWY?.[icaoNow()]?.[I.rwy.value];
     const exits = [
       ...(recipRec?.intx || []).filter((x) => ['LEMD','LEVX'].includes(icaoNow()) || x.use === 'T').map((x) => ({ id: x.id, dist: x.lda - dthrL, side: x.side === 'L' ? 'R' : x.side === 'R' ? 'L' : null })),
-      ...(ownRec?.intx || []).filter((x) => ['LEMD','LEVX'].includes(icaoNow()) && x.use === 'L' && x.lda - dthrL >= lda - 60).map((x) => ({ id: x.id, dist: x.lda - dthrL, side: x.side || null })),
+      ...(ownRec?.intx || []).filter((x) => x.use === 'L' && x.lda - dthrL >= lda - 60).map((x) => ({ id: x.id, dist: x.lda - dthrL, side: x.side || null })),
     ].filter((x, i, a) => x.dist > 0 && x.dist <= lda && a.findIndex((y) => y.id === x.id && y.side === x.side) === i).sort((a, b) => a.dist - b.dist);
     // Luz en el aeropuerto ahora mismo (posición + sol): de noche el gráfico enciende las luces de pista
     const apos = APOS?.[icaoNow()];
