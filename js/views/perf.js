@@ -895,7 +895,11 @@ function landingScreen(flight, settings, enroute) {
     // intersección guarda la distancia física hasta el final del pavimento; si el umbral está
     // desplazado, se resta el desplazamiento. La TORA declarada ya no sirve para esto.
     const dthrL = RWY?.[icaoNow()]?.[I.rwy.value]?.dthr || 0;
-    const exits = (recipRec?.intx || []).map((x) => ({ id: x.id, dist: x.lda - dthrL, side: x.side === 'L' ? 'R' : x.side === 'R' ? 'L' : null })).filter((x) => x.dist > 0 && x.dist <= lda).sort((a, b) => a.dist - b.dist);
+    const ownRec = RWY?.[icaoNow()]?.[I.rwy.value];
+    const exits = [
+      ...(recipRec?.intx || []).map((x) => ({ id: x.id, dist: x.lda - dthrL, side: x.side === 'L' ? 'R' : x.side === 'R' ? 'L' : null })),
+      ...(ownRec?.intx || []).filter((x) => x.use === 'L').map((x) => ({ id: x.id, dist: x.lda - dthrL, side: x.side || null })),
+    ].filter((x, i, a) => x.dist > 0 && x.dist <= lda && a.findIndex((y) => y.id === x.id && y.side === x.side) === i).sort((a, b) => a.dist - b.dist);
     // Luz en el aeropuerto ahora mismo (posición + sol): de noche el gráfico enciende las luces de pista
     const apos = APOS?.[icaoNow()];
     const phase = apos ? dayPhase(sunPos(apos[0], apos[1], Date.now()).alt) : 'day';
