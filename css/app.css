@@ -1532,14 +1532,14 @@ main.opening { animation: app-open .22s var(--ease); }
 .wk-id-main b { font: 800 42px/1 var(--font); letter-spacing: .02em; }
 .wk-id small { font-size: 14px; opacity: .88; }
 .wk-why { display: inline-block; justify-self: start; padding: 3px 9px; border-radius: 8px; background: color-mix(in srgb, var(--c) 30%, rgba(8, 16, 30, .4)); border: 1px solid color-mix(in srgb, var(--c) 75%, transparent); font: 700 13px/1.25 var(--font); }
-.wk-alerts { display: grid; gap: 8px; min-width: 0; max-width: min(100%, 540px); }
-.wk-alert { display: grid; grid-template-columns: 26px 1fr; gap: 10px; align-items: start; padding: 10px 14px 10px 12px; border-radius: 14px; color: #fff; border: 1px solid rgba(255, 255, 255, .22); box-shadow: 0 8px 22px rgba(0, 0, 0, .3); }
+.wk-alerts { display: grid; gap: 6px; min-width: 0; max-width: min(100%, 380px); }
+.wk-alert { display: grid; grid-template-columns: 18px 1fr; gap: 8px; align-items: start; padding: 7px 10px 7px 9px; border-radius: 10px; color: #fff; border: 1px solid rgba(255, 255, 255, .22); box-shadow: 0 5px 14px rgba(0, 0, 0, .3); }
 .wk-alert.bad { background: rgba(190, 32, 44, .88); }
 .wk-alert.warn { background: rgba(176, 108, 6, .88); }
-.wk-alert i { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: #7a1018; font: 900 15px/1 var(--font); font-style: normal; }
+.wk-alert i { width: 17px; height: 17px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: #7a1018; font: 900 11px/1 var(--font); font-style: normal; }
 .wk-alert.warn i { color: #7a4a00; }
-.wk-alert b { display: block; font: 700 15.5px/1.25 var(--font); }
-.wk-alert small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.3; opacity: .94; }
+.wk-alert b { display: block; font: 700 13.5px/1.25 var(--font); }
+.wk-alert small { display: block; margin-top: 1px; font-size: 11.5px; line-height: 1.3; opacity: .94; }
 .wk-more { justify-self: start; padding: 4px 10px; border-radius: 999px; background: rgba(8, 16, 30, .6); color: #fff; font: 600 12.5px var(--font); }
 .wk-bg[data-sev]::before { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1; }
 .wk-bg[data-sev='bad']::before { box-shadow: inset 0 0 130px 8px rgba(229, 72, 77, .42); }
