@@ -434,7 +434,7 @@ export function widgetsView(c) {
       r.lock ? null : h('button', { type: 'button', class: 'fi', 'aria-label': T('Relleno: color entero o suave', 'Fill: solid or soft'), title: T('Relleno', 'Fill'), onClick: (e) => { e.stopPropagation(); const cur = it.fill || def.fill || 'soft'; const nx = cur === 'solid' ? 'soft' : 'solid'; it.fill = nx === (def.fill || 'soft') ? null : nx; save(); } }, h('i', { class: (it.fill || def.fill || 'soft') === 'solid' ? 'on' : '' }))
 ) : null;
     // Esquina para cambiar el tamaño arrastrando (solo si el widget tiene más de un tamaño).
-    const grip = c.editing && def.sizes.length > 1 ? h('span', { class: 'fwd-rs', 'aria-hidden': 'true', title: T('Arrastra para cambiar el tamaño', 'Drag to resize') }) : null;
+    const grip = c.editing && def.sizes.length > 1 ? h('button', { type: 'button', class: 'fwd-rs', 'aria-label': T('Cambiar el tamaño', 'Change size'), title: T('Toca para elegir el tamaño o arrastra', 'Tap to pick a size or drag'), onClick: (e) => { e.stopPropagation(); if (resized) { resized = false; return; } sizeMenu(el, it, def); } }, icon('expand', 18), h('em', {}, SIZE_TXT[it.size])) : null;
     const del = c.editing ? h('button', { type: 'button', class: 'fwd-del', 'aria-label': `${T('Quitar', 'Remove')} ${def.t}`, onClick: (e) => { e.stopPropagation(); layout.splice(i, 1); save(); } }, '−') : null;
     let held = false;
     const go = () => { if (held) { held = false; return; } if (!c.editing) openW(def, it.id); };
@@ -455,8 +455,8 @@ export function widgetsView(c) {
     if (c.editing) {
       el.setAttribute('data-nodrag', '');   // en el simulador, arrastrar un widget lo mueve; arrastrar por fuera mueve la pantalla
       el.addEventListener('pointerdown', (e) => {
-        if (e.button > 0 || e.target.closest('button')) return;
-        if (e.target.closest('.fwd-rs')) startResize(e, el, it, def); else startMove(e, el);
+        if (e.button > 0 || (e.target.closest('button') && !e.target.closest('.fwd-rs'))) return;
+        if (e.target.closest('.fwd-rs')) startResize(e, el, it, def); else if (!e.target.closest('.fwd-sz')) startMove(e, el);
       });
     }
     return { el, update: r.update };
@@ -501,18 +501,31 @@ export function widgetsView(c) {
       layout.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)); save();
     });
   }
+  let resized = false;
+  // Tocar la esquina abre las formas posibles; arrastrarla también vale (cambia en cuanto pasas un poco del borde).
+  function sizeMenu(el, it, def) {
+    el.querySelector('.fwd-sz')?.remove();
+    const shape = (k) => { const [w, hh] = SZ[k]; return h('span', { class: 'fwd-shape', style: `--w:${w};--h:${hh}` }, ...Array.from({ length: w * hh }, () => h('i', {}))); };
+    const menu = h('div', { class: 'fwd-sz', role: 'menu', onClick: (e) => e.stopPropagation() },
+      ...def.sizes.map((k) => h('button', { type: 'button', role: 'menuitemradio', 'aria-checked': String(k === it.size), class: k === it.size ? 'on' : '', onClick: (e) => { e.stopPropagation(); menu.remove(); if (k !== it.size) { it.size = k; save(); } } }, shape(k), h('b', {}, SIZE_TXT[k]))));
+    el.append(menu); el.classList.add('fwd-menu');
+    const close = (ev) => { if (!menu.contains(ev.target)) { menu.remove(); el.classList.remove('fwd-menu'); removeEventListener('pointerdown', close, true); } };
+    setTimeout(() => addEventListener('pointerdown', close, true), 0);
+  }
   function startResize(e, el, it, def) {
-    let r0 = null, cw = 0, rh = 0, size = it.size;
+    let r0 = null, cw = 0, rh = 0, size = it.size; const tag = el.querySelector('.fwd-rs em');
     gesture(e, el, () => {
+      el.querySelector('.fwd-sz')?.remove();
       r0 = el.getBoundingClientRect(); const gs = getComputedStyle(grid), gap = parseFloat(gs.columnGap) || 12, cols = gs.gridTemplateColumns.split(' ').length;
       cw = (grid.clientWidth - gap * (cols - 1)) / cols + gap; rh = (parseFloat(gs.gridAutoRows) || 188) + gap; el.classList.add('fwd-sizing');
     }, (ev) => {
-      const wc = Math.max(1, Math.min(2, Math.round((ev.clientX - r0.left) / cw))), hr = Math.max(1, Math.min(2, Math.round((ev.clientY - r0.top) / rh)));
+      const wc = (ev.clientX - r0.left) / cw > 1.1 ? 2 : 1, hr = (ev.clientY - r0.top) / rh > 1.1 ? 2 : 1;
       // El tamaño permitido más parecido al que marcas con el ratón o el dedo.
       const best = def.sizes.map((k) => [k, Math.abs(SZ[k][0] - wc) + Math.abs(SZ[k][1] - hr)]).sort((a, b) => a[1] - b[1])[0][0];
-      if (best !== size) { el.classList.remove(size); el.classList.add(best); size = best; }
-    }, () => { el.classList.remove('fwd-sizing'); if (size !== it.size) { it.size = size; save(); } });
+      if (best !== size) { el.classList.remove(size); el.classList.add(best); size = best; if (tag) tag.textContent = SIZE_TXT[best]; navigator.vibrate?.(10); }
+    }, () => { resized = true; setTimeout(() => { resized = false; }, 400); el.classList.remove('fwd-sizing'); if (size !== it.size) { it.size = size; save(); } });
   }
+
   function card(def, id, size, r, onTap, extra, it = {}) {
     // Color: el del estado manda si lo hay (briefing firmado o no); si no, el que elija el piloto o el del widget.
     const hue = r.lock ? r.hue : it.hue || r.hue || def.hue || 'var(--accent)', fill = r.lock ? 'solid' : it.fill || def.fill || 'soft';
@@ -531,7 +544,7 @@ export function widgetsView(c) {
     c.editing ? null : h('button', { class: 'btn ghost small', type: 'button', onClick: () => c.onClassic() }, T('Vista clásica', 'Classic view')));
   let head, done = null, pl = null;
   if (c.editing) {
-    head = h('div', { class: 'fwh' }, h('div', {}, h('h1', {}, T('Editar widgets', 'Edit widgets')), h('small', {}, T('Arrastra un widget para moverlo y su esquina para cambiar el tamaño. Se guarda para todos tus vuelos.', 'Drag a widget to move it and its corner to resize it. It is kept for all your flights.'))), acts);
+    head = h('div', { class: 'fwh' }, h('div', {}, h('h1', {}, T('Editar widgets', 'Edit widgets')), h('small', {}, T('Arrastra un widget para moverlo. Toca el botón azul de su esquina para elegir el tamaño. Se guarda para todos tus vuelos.', 'Drag a widget to move it. Tap the blue corner button to pick its size. It is kept for all your flights.'))), acts);
   } else {
     const t = o.times || {}, blk = t.schedOut && t.schedIn ? fmtDur((t.schedIn - t.schedOut) / 1000) : null;
     const end = (ap, tm, cls) => h('div', { class: `fwr-e ${cls}` }, h('b', {}, ap.icao || '—'), h('small', {}, ap.name || ''), tm ? h('em', {}, fmtZ(tm)) : null);
