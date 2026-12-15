@@ -131,7 +131,7 @@ function catalog(c) {
     llegada: { ic: 'ground', hue: '#6a6ff0', t: T('Llegada', 'Arrival'), d: T('Pista, viento y QNH de destino', 'Arrival runway, wind and QNH'), sizes: ['s', 'w', 't', 'l'], tab: 'pistas', render: (size) => airport('arr', size) },
     combustible: { ic: 'bolt', hue: '#f08a24', t: T('Combustible', 'Fuel'), d: T('Al despegue y, en vuelo, real contra el plan', 'At takeoff and, in flight, actual vs plan'), sizes: ['s', 'w', 't'], tab: 'plan', sub: 'fuel',
       render(size) {
-        const fu = o.fuel || {}, v = big('–'), s1 = line(), s2 = line(), C = 2 * Math.PI * 40, rs = { s: 92, w: 104, t: 128 }[size] || 92;
+        const fu = o.fuel || {}, v = big('–'), s1 = line(), s2 = line(), C = 2 * Math.PI * 40, rs = { s: 62, w: 104, t: 128 }[size] || 92;
         const ALL = [['#9aa6d6', T('rodaje', 'taxi'), fu.taxi], ['#4a63d8', T('trayecto', 'trip'), fu.trip], ['#d6409f', T('contingencia', 'contingency'), fu.contingency], ['#e8a100', T('alternativo', 'alternate'), fu.alternate], ['#1f9d63', T('reserva', 'reserve'), fu.reserve], ['#3fa6e0', 'extra', fu.extra]].filter((x) => isNum(x[2]) && x[2] > 0);
         const sum = ALL.reduce((a, x) => a + x[2], 0) || 1; let acc = 0;
         const segs = ALL.map(([col, , val]) => { const L = (C * val) / sum, el = svg('circle', { cx: 50, cy: 50, r: 40, class: 'sg', stroke: col, 'stroke-dasharray': `${Math.max(0, L - 1.5).toFixed(1)} ${C.toFixed(1)}`, 'stroke-dashoffset': (-acc).toFixed(1) }); acc += L; return el; });
@@ -153,6 +153,7 @@ function catalog(c) {
           s2.textContent = [fu.minTakeoff && `${T('mín.', 'min')} ${fmtNum(W8(fu.minTakeoff))}`, ramp && `${T('rampa', 'ramp')} ${fmtNum(W8(ramp))}`].filter(Boolean).join(' · ');
         };
         upd();
+        if (size === 's') return { body: h('div', { class: 'fwd-fu s' }, v, h('div', { class: 'fwd-row' }, ringEl, h('div', { class: 'fwd-mn' }, s1, s2))), update: () => { upd(); legend.style.display = 'none'; } };
         return { body: h('div', { class: `fwd-fu ${size}` }, h('div', { class: 'fwd-row' }, ringEl, h('div', { class: 'fwd-mn' }, v, s1, s2)), legend), update: upd };
       } },
     pesos: { ic: 'layers', hue: '#7a8cf0', t: T('Pesos', 'Weights'), d: T('ZFW, TOW y LDW contra sus máximos', 'ZFW, TOW and LDW vs limits'), sizes: ['s', 'w', 't'], detail: () => weightsDetail(),

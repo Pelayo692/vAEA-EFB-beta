@@ -2823,3 +2823,12 @@ button.lb-row:hover { background: color-mix(in srgb, var(--accent) 7%, transpare
 .fwd-sizing { animation: none !important; outline: 3px solid var(--accent); outline-offset: 3px; }
 body:has(.fwd-ghost) { cursor: grabbing; user-select: none; }
 .fwd.fwd-menu { z-index: 20; animation: none !important; }
+
+/* v1.0.256 · Combustible 1×1 sin cortes y Tiempo con aire entre aeropuerto y categoría */
+.fwd-fu.s .fwd-v { font-size: 28px; margin-bottom: 6px; }
+.fwd-fu.s .fwd-row { gap: 10px; align-items: center; }
+.fwd-fu.s .fwd-s { font-size: 11.5px; margin-top: 0; overflow-wrap: anywhere; }
+.fwd-wx { gap: 4px 12px; }
+.fwd-wx b { min-width: 54px; }
+.fwd-wx.full b { min-width: 0; }
+.fwd-wxid { width: 54px; padding-right: 6px; }
