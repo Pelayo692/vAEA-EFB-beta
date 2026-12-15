@@ -20,16 +20,16 @@ async function findDeiceCommand() {
 export async function callDeice() {
   let cmd;
   try { cmd = await findDeiceCommand(); } catch {
-    toast(T('No puedo hablar con X-Plane. El deshielo se pide desde el ordenador del simulador, con X-Plane 12.1.4 o superior.', 'Cannot reach X-Plane. De-icing is requested from the simulator computer, with X-Plane 12.1.4 or later.'), 'error');
+    toast(T('No puedo hablar con X-Plane. El de-icing se pide desde el ordenador del simulador, con X-Plane 12.1.4 o superior.', 'Cannot reach X-Plane. De-icing is requested from the simulator computer, with X-Plane 12.1.4 or later.'), 'error');
     return false;
   }
   if (cmd.none) {
-    toast(cmd.seen.length ? T(`No encuentro el camión de deshielo del Zibo (he visto: ${cmd.seen.slice(0, 3).join(', ')}).`, `Cannot find the Zibo de-icing truck (seen: ${cmd.seen.slice(0, 3).join(', ')}).`)
-      : T('Tu versión del Zibo no tiene camión de deshielo.', 'Your Zibo version has no de-icing truck.'), 'error');
+    toast(cmd.seen.length ? T(`No encuentro el camión de de-icing del Zibo (he visto: ${cmd.seen.slice(0, 3).join(', ')}).`, `Cannot find the Zibo de-icing truck (seen: ${cmd.seen.slice(0, 3).join(', ')}).`)
+      : T('Tu versión del Zibo no tiene camión de de-icing.', 'Your Zibo version has no de-icing truck.'), 'error');
     return false;
   }
   const sock = xpSocket();
-  try { await sock.ready; await sock.run(cmd.id); } catch { toast(T('X-Plane no ha aceptado la orden de deshielo.', 'X-Plane did not accept the de-icing command.'), 'error'); return false; } finally { sock.close(); }
-  toast(T('Camión de deshielo pedido. Vuelve a pulsar para retirarlo.', 'De-icing truck requested. Press again to send it away.'), 'ok');
+  try { await sock.ready; await sock.run(cmd.id); } catch { toast(T('X-Plane no ha aceptado la orden de de-icing.', 'X-Plane did not accept the de-icing command.'), 'error'); return false; } finally { sock.close(); }
+  toast(T('Camión de de-icing pedido. Vuelve a pulsar para retirarlo.', 'De-icing truck requested. Press again to send it away.'), 'ok');
   return true;
 }

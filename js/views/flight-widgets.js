@@ -231,18 +231,18 @@ function catalog(c) {
         return { body: h('div', { class: 'fwp-b' }, chart, line(`${T('Media', 'Average')}: ${avgTxt}`),
           size === 'l' ? h('div', { class: 'fwd-chips' }, h('span', {}, h('small', {}, T('Más cola', 'Most tail')), h('b', {}, `${fmtNum(Math.round(Math.max(0, mxT)))} kt`)), h('span', {}, h('small', {}, T('Más cara', 'Most head')), h('b', {}, `${fmtNum(Math.round(Math.max(0, -mnT)))} kt`))) : null) };
       } },
-    deice: { ic: 'cloud', hue: '#3fc7ff', t: T('Deshielo', 'De-icing'), d: T('Hielo en la salida y camión de deshielo del Zibo', 'Departure icing and the Zibo de-icing truck'), sizes: ['s', 'w'], app: 'zibo',
+    deice: { ic: 'cloud', hue: '#3fc7ff', t: 'De-icing', d: T('Hielo en la salida y camión de de-icing y anti-icing del Zibo', 'Departure icing and the Zibo de-icing and anti-icing truck'), sizes: ['s', 'w'], app: 'zibo',
       render(size) {
         // Condiciones de hielo en tierra: 10 °C o menos con humedad visible (niebla, precipitación o visibilidad de 1600 m o menos).
         const a = ap('dep'), m = a ? c.wxCard(a) : null;
         const wet = m && ((m.wx || []).some((x) => /(RA|SN|DZ|PL|GR|GS|SG|IC|FG|BR|UP)/.test(String(x))) || (isNum(m.vis_m) && m.vis_m <= 1600));
         const icing = m && isNum(m.temp) && m.temp <= 10 && wet;
         const head = !m || !isNum(m.temp) ? T('Sin METAR', 'No METAR') : icing ? T('Hay hielo', 'Icing') : m.temp <= 3 ? T('Frío, revisa', 'Cold, check') : T('Sin hielo', 'No icing');
-        const why = !m || !isNum(m.temp) ? T('No sé la temperatura de la salida.', 'Departure temperature unknown.')
+        const why = !m || !isNum(m.temp) ? T('Falta la temperatura de salida.', 'Departure temperature unknown.')
           : `${a.icao} ${m.temp} °C${(m.wx || []).length ? ` · ${(m.wx || []).join(' ')}` : ''}${isNum(m.vis_m) && m.vis_m < 9999 ? ` · ${fmtNum(m.vis_m)} m` : ''}`;
         return { hue: icing ? '#3fc7ff' : '#7aa6c8', warn: !!icing, body: h('div', { class: 'fwd-ice' }, big(head, 'sm'), line(why),
-          size === 'w' ? line(icing ? T('Pide el deshielo antes de rodar y pon ENG A/I en rodaje y despegue.', 'Request de-icing before taxi and use ENG A/I for taxi and takeoff.') : T('Si ves nieve o escarcha en las alas, pide el deshielo igualmente.', 'If you see snow or frost on the wings, request de-icing anyway.')) : null,
-          h('div', { class: 'fwd-btns' }, h('button', { class: 'btn small fwd-go fwd-dei', type: 'button', onClick: (e) => { e.stopPropagation(); callDeice(); } }, T('Pedir deshielo', 'Request de-icing')))) };
+          size === 'w' ? line(icing ? T('Pide el de-icing antes de rodar y pon ENG A/I en rodaje y despegue.', 'Request de-icing before taxi and use ENG A/I for taxi and takeoff.') : T('Si ves nieve o escarcha en las alas, pide el de-icing igualmente.', 'If you see snow or frost on the wings, request de-icing anyway.')) : null,
+          h('div', { class: 'fwd-btns' }, h('button', { class: 'btn small fwd-go fwd-dei', type: 'button', onClick: (e) => { e.stopPropagation(); callDeice(); } }, T('Pedir de-icing', 'Request de-icing')))) };
       } },
     performance: { ic: 'calc', hue: '#4a63d8', t: 'Performance', d: T('Abre el cálculo de despegue', 'Opens the takeoff calculation'), sizes: ['s', 'w'], app: 'calculos',
       render(size) {

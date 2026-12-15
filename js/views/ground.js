@@ -229,9 +229,9 @@ export function buildGround(flight) {
       h('button', { class: 'btn', type: 'button', onClick: () => act({ a: 'pb_reconnect' }) }, T('Reconectar', 'Reconnect')),
       h('button', { class: 'btn ghost', type: 'button', onClick: () => act({ a: 'pb_stop' }) }, T('Parar', 'Stop')),
       refs.chockBtn = h('button', { class: 'btn', type: 'button', 'aria-pressed': 'false', onClick: () => act({ a: 'chocks' }) }, T('Calzos y conos', 'Chocks and cones')))),
-    panel(T('Deshielo', 'De-icing'), h('div', { class: 'stack' },
-      h('p', { class: 'muted' }, T('Llama al camión de deshielo del Zibo para quitar la nieve y el hielo de las alas antes de rodar.', 'Calls the Zibo de-icing truck to clear snow and ice from the wings before taxi.')),
-      h('button', { class: 'btn primary', type: 'button', onClick: () => callDeice() }, T('Pedir camión de deshielo', 'Request de-icing truck')))),
+    panel('De-icing / anti-icing', h('div', { class: 'stack' },
+      h('p', { class: 'muted' }, T('Llama al camión del Zibo: de-icing para quitar la nieve y el hielo de las alas, y anti-icing para que no vuelva a formarse antes de despegar.', 'Calls the Zibo truck: de-icing clears snow and ice from the wings, anti-icing keeps it from forming again before takeoff.')),
+      h('button', { class: 'btn primary', type: 'button', onClick: () => callDeice() }, T('Pedir camión de de-icing', 'Request de-icing truck')))),
     panel(T('Estado', 'Status'), refs.list));
 
   root.append(refs.state, h('div', { class: 'gd-grid' }, h('section', { class: 'panel gd-stage' }, h('div', { class: 'panel-b' }, plane,
