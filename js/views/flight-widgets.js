@@ -8,7 +8,6 @@ import { runwayHeading } from '../calc.js';
 import { CATEGORY_LABEL } from '../metar.js';
 import { classifyNotam, activeNotams, brief } from '../notams.js';
 import { lang } from '../i18n.js';
-import { callDeice } from '../deice.js';
 import { shownName } from '../streamer.js';
 
 const T = (es, en) => (lang === 'en' ? en : es);
@@ -125,8 +124,7 @@ function catalog(c) {
       render(size) {
         const sg = c.getSign(flight);
         if (sg) return { lock: true, hue: '#1f9d63', body: h('div', {}, big(T('Firmado', 'Signed')), line(fmtZ(sg.at)), sg.name ? line(sg.name) : null, size === 'w' ? line(T('Si cambias de plan, habrá que volver a firmarlo.', 'A new plan will need a new signature.')) : null) };
-        return { lock: true, hue: '#f0a400', body: h('div', {}, big(T('Sin firmar', 'Not signed')), line(T('Fírmalo antes de calzos fuera.', 'Sign it before off blocks.')),
-          h('button', { class: 'btn small fwd-go fwd-sign', type: 'button', onClick: (e) => { e.stopPropagation(); c.open('briefing'); } }, T('Firmar', 'Sign'))) };
+        return { lock: true, hue: '#f0a400', body: h('div', {}, big(T('Sin firmar', 'Not signed')), line(T('Toca para abrirlo y firmarlo.', 'Tap to open and sign it.'))) };
       } },
     salida: { ic: 'flight', hue: '#19a7a0', t: T('Salida', 'Departure'), d: T('Pista, viento y QNH de salida', 'Departure runway, wind and QNH'), sizes: ['s', 'w', 't', 'l'], tab: 'pistas', render: (size) => airport('dep', size) },
     llegada: { ic: 'ground', hue: '#6a6ff0', t: T('Llegada', 'Arrival'), d: T('Pista, viento y QNH de destino', 'Arrival runway, wind and QNH'), sizes: ['s', 'w', 't', 'l'], tab: 'pistas', render: (size) => airport('arr', size) },
@@ -192,6 +190,7 @@ function catalog(c) {
       render(size) {
         const rows = (c.aps || []).map((a) => {
           const m = c.wxCard(a), w = m?.wind;
+          if (size === 'w') return h('div', { class: 'fwd-wx full' }, h('b', {}, a.icao), catBadge(m) || h('span', { class: 'fwd-cat off' }, '–'), h('div', { class: 'fwd-raw' }, c.metarRaw(a) || T('Sin METAR', 'No METAR')));
           return h('div', { class: 'fwd-wx' }, h('b', {}, a.icao), catBadge(m) || h('span', { class: 'fwd-cat off' }, '–'),
             h('span', {}, w ? wtxt(w).replace(' kt', '') : '–'),
             size !== 's' && m ? h('span', { class: 'mu' }, fmtPressure(m.qnh_hpa)) : null,
@@ -241,8 +240,7 @@ function catalog(c) {
         const why = !m || !isNum(m.temp) ? T('Falta la temperatura de salida.', 'Departure temperature unknown.')
           : `${a.icao} ${m.temp} °C${(m.wx || []).length ? ` · ${(m.wx || []).join(' ')}` : ''}${isNum(m.vis_m) && m.vis_m < 9999 ? ` · ${fmtNum(m.vis_m)} m` : ''}`;
         return { badge: icing ? h('span', { class: 'fwd-icing' }, 'ICING') : null, body: h('div', { class: `fwd-ice${icing ? ' on' : ''}` }, h('span', { class: 'fwd-flake', 'aria-hidden': 'true' }, icon('snow', 150)), big(head), line(why),
-          size === 'w' ? line(icing ? T('Pide el de-icing antes de rodar y pon ENG A/I en rodaje y despegue.', 'Request de-icing before taxi and use ENG A/I for taxi and takeoff.') : T('Si ves nieve o escarcha en las alas, pide el de-icing igualmente.', 'If you see snow or frost on the wings, request de-icing anyway.')) : null,
-          h('div', { class: 'fwd-btns' }, h('button', { class: 'btn small fwd-go fwd-dei', type: 'button', onClick: (e) => { e.stopPropagation(); callDeice(); } }, T('Pedir de-icing', 'Request de-icing')))) };
+          size === 'w' ? line(icing ? T('Toca para pedir el de-icing antes de rodar. ENG A/I en rodaje y despegue.', 'Tap to request de-icing before taxi. ENG A/I for taxi and takeoff.') : T('Toca para pedir el camión de de-icing en Zibo › Ground.', 'Tap to request the de-icing truck in Zibo › Ground.')) : null) };
       } },
     performance: { ic: 'calc', hue: '#4a63d8', t: 'Performance', d: T('Abre el cálculo de despegue', 'Opens the takeoff calculation'), sizes: ['s', 'w'], app: 'calculos',
       render(size) {
