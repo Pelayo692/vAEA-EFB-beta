@@ -154,7 +154,7 @@ export function perfilTab(c) {
   const wtCard = () => {
     const lim = WT.reduce((b, r) => (!b || r[2] - r[1] < b[2] - b[1] ? r : b), null);
     return h('div', { class: 'pv-c' }, h('h3', {}, T('Pesos', 'Weights'), h('small', {}, `${unit} · ${T('previsto / máximo', 'planned / maximum')}`)),
-      ...WT.map(([n, v, m]) => h('div', { class: 'pv-wb' }, h('b', {}, n), h('div', { class: 'tr' }, h('i', { style: { width: `${Math.min(100, (v / m) * 100).toFixed(1)}%` } })), h('span', {}, `${fmtNum(W8(v))} / ${fmtNum(W8(m))}`))),
+      h('div', { class: 'fwd-wt' }, ...WT.map(([n, v, m]) => h('div', { class: lim && n === lim[0] ? 'lim' : '' }, h('span', {}, n), h('b', {}, fmtNum(W8(v))), h('small', {}, `${T('máx.', 'max')} ${fmtNum(W8(m))} · ${T('margen', 'margin')} ${fmtNum(W8(m - v))}`)))),
       lim ? h('div', { class: 'pv-call' }, `${T('Más ajustado', 'Tightest')}: ${lim[0]}, ${T('margen', 'margin')} ${fmtNum(W8(lim[2] - lim[1]))} ${unit}`) : null,
       h('div', { class: 'pv-fn' }, [wt.pax ? `${fmtNum(wt.pax)} ${T('pasajeros', 'passengers')}` : null, isNum(wt.cargo) ? `${T('carga', 'cargo')} ${fmtNum(W8(wt.cargo))} ${unit}` : null].filter(Boolean).join(' · ')));
   };
