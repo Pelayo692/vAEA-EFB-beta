@@ -191,13 +191,20 @@ function catalog(c) {
       render(size) {
         const rows = (c.aps || []).map((a) => {
           const m = c.wxCard(a), w = m?.wind;
-          if (size === 'w') return h('div', { class: 'fwd-wx full' }, h('b', {}, a.icao), catBadge(m) || h('span', { class: 'fwd-cat off' }, '–'), h('div', { class: 'fwd-raw' }, c.metarRaw(a) || T('Sin METAR', 'No METAR')));
+          if (size === 'w') return h('div', { class: 'fwd-wx full', style: `--cc:${CATC[m?.category] || 'var(--line)'}` }, h('div', { class: 'fwd-wxid' }, h('b', {}, a.icao), catBadge(m) || h('span', { class: 'fwd-cat off' }, '–')), h('div', { class: 'fwd-raw' }, c.metarRaw(a) || T('Sin METAR', 'No METAR')));
           return h('div', { class: 'fwd-wx' }, h('b', {}, a.icao), catBadge(m) || h('span', { class: 'fwd-cat off' }, '–'),
             h('span', {}, w ? wtxt(w).replace(' kt', '') : '–'),
             size !== 's' && m ? h('span', { class: 'mu' }, fmtPressure(m.qnh_hpa)) : null,
             size === 'l' || size === 't' ? h('div', { class: 'fwd-raw' }, c.metarRaw(a) || '') : null);
         });
-        return { body: h('div', {}, ...rows) };
+        const body = h('div', { class: size === 'w' ? 'fwd-wxw' : '' }, ...rows);
+        // En 2×1 cabe el METAR entero: si no entra, la letra se va reduciendo hasta que entra (nunca se corta).
+        if (size === 'w') {
+          const fit = () => { const card = body.closest('.fwd'); if (!card) return; let fs = 13; body.style.setProperty('--mfs', `${fs}px`);
+            while (fs > 8 && card.scrollHeight > card.clientHeight + 1) { fs -= 0.5; body.style.setProperty('--mfs', `${fs}px`); } };
+          requestAnimationFrame(fit); try { new ResizeObserver(() => fit()).observe(body); } catch { /* sin ResizeObserver */ }
+        }
+        return { body };
       } },
     ofp: { ic: 'list', hue: '#c2358e', fill: 'solid', t: T('Plan de vuelo', 'Flight plan'), d: T('El OFP de SimBrief completo', 'The full SimBrief OFP'), sizes: ['s', 'w'], tab: 'ofp',
       render(size) {
