@@ -93,7 +93,7 @@ export function perfilTab(c) {
   // Tarjetas de los aeropuertos arriba
   const pin = (ap, right) => {
     if (!ap) return null;
-    const m = c.wxCard(ap), info = c.rwyInfo(ap), rwy = info?.has ? info.list[0] : ap.a?.rwy || '', raw = c.metarRaw(ap) || '';
+    const m = c.wxCard(ap), info = c.rwyInfo(ap), rwy = c.rwyOf ? c.rwyOf(ap) : info?.has ? info.list[0] : ap.a?.rwy || '', raw = c.metarRaw(ap) || '';
     const body = raw.replace(/^(METAR |SPECI )?[A-Z]{4} \d{6}Z (AUTO )?/, '').replace(/ (NOSIG|BECMG.*|TEMPO.*)$/, '');
     const wd = 232, ax = right ? W - 6 - wd : 6, cat = m?.category && m.category !== 'UNK' ? m.category : null;
     return svg('g', {}, svg('rect', { x: ax, y: 2, width: wd, height: 62, rx: 12, class: 'pv-pin' }),
@@ -194,7 +194,7 @@ export function perfilTab(c) {
   };
   const arrCard = () => {
     if (!arr) return null;
-    const m = c.wxCard(arr), info = c.rwyInfo(arr), rwy = info?.has ? info.list[0] : arr.a?.rwy || '', hdg = runwayHeading(rwy), w = m?.wind;
+    const m = c.wxCard(arr), info = c.rwyInfo(arr), rwy = c.rwyOf ? c.rwyOf(arr) : info?.has ? info.list[0] : arr.a?.rwy || '', hdg = runwayHeading(rwy), w = m?.wind;
     const comp = hdg !== null && w && !w.vrb && w.dir !== null ? windComponents(w.dir, w.spd, hdg) : null;
     const cat = m?.category && m.category !== 'UNK' ? m.category : null;
     const rose = hdg !== null ? svg('svg', { viewBox: '0 0 150 150', width: 100, height: 100, role: 'img', 'aria-label': T(`Pista ${rwy} y viento`, `Runway ${rwy} and wind`) },

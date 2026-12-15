@@ -12,7 +12,7 @@ import { lookupProcedures, onProcedureDb } from '../procdb.js';
 import { loadPerfDb, importPerfFile, onPerfDb, perfMeta, getFcom } from '../perfdb.js';
 import { computeTakeoff, computeLanding, vref40, rwycc } from '../opt.js';
 import { peekPerfPrefill, forgetPerfPrefill } from '../prefill.js';
-import { getPick } from '../rwypick.js';
+import { getPick, setPick } from '../rwypick.js';
 import { watchXPlane } from '../xplane.js';
 import { loadAirportPos } from '../network.js';
 import { sunPos, dayPhase } from '../sun.js';
@@ -703,6 +703,8 @@ function takeoffScreen(flight, settings) {
   let tmode = 'ATM'; // ATM = empuje reducido por temperatura asumida; FULL = empuje pleno
   const mode = () => tmode;
   let icaoNow = () => planIcao;
+  // La pista que eliges aquí pasa a ser la preferente del vuelo (Flight, widgets, Tiempo…), por encima de la del plan.
+  const keepPick = () => { const r = I.rwy.value.trim().toUpperCase(); if (flight && r && icaoNow() === planIcao) setPick(flight, planIcao, r); };
   const usePr = () => (icaoNow() === planIcao && sameRwy(I.rwy.value, tlr?.planned || pr?.ident) ? pr : null);
   const res = h('div', { class: 'opt-res' });
   const notes = h('div', { class: 'opt-notes' });
@@ -826,7 +828,8 @@ function takeoffScreen(flight, settings) {
     I.elev.value = rwyRec.elev; I.slope.value = rwyRec.slope;
   };
   I.rwy.addEventListener('input', () => { buildIntx(); applyDb(); });
-  rwySel.addEventListener('change', () => { I.rwy.value = rwySel.value; I.rwy.dispatchEvent(new Event('input')); });
+  rwySel.addEventListener('change', () => { I.rwy.value = rwySel.value; I.rwy.dispatchEvent(new Event('input')); keepPick(); });
+  I.rwy.addEventListener('change', keepPick);
   S.intx.addEventListener('change', applyDb);
   const windSubEl = subEl(), oatSub = subEl(), qnhSub = subEl();
   const updWind = () => {
@@ -925,6 +928,8 @@ function landingScreen(flight, settings, enroute) {
   S.cond.addEventListener('change', () => { S.rev.value = S.cond.value === 'dry' ? 'NOCREDIT' : 'BOTH'; });
   const planLda = round(pr?.lengthFt ? C.conv.ftToM(pr.lengthFt) : ''), planRwy = getPick(flight, planIcao) || lr?.planned || o?.destination?.rwy || '', planElev = round(o?.destination?.elevFt); // la pista elegida en Flight › Pistas manda sobre la de SimBrief
   let icaoNow = () => planIcao;
+  // La pista que eliges aquí pasa a ser la preferente del vuelo (Flight, widgets, Tiempo…), por encima de la del plan.
+  const keepPick = () => { const r = I.rwy.value.trim().toUpperCase(); if (flight && r && icaoNow() === planIcao) setPick(flight, planIcao, r); };
   const usePr = () => (icaoNow() === planIcao && sameRwy(I.rwy.value, lr?.planned || pr?.ident) ? pr : null);
   const res = h('div', { class: 'opt-res' });
   const notes = h('div', { class: 'opt-notes' });
@@ -1025,7 +1030,8 @@ function landingScreen(flight, settings, enroute) {
     if (rec) { I.lda.value = rec.lda; I.elev.value = rec.elev; I.slope.value = rec.slope; }
   };
   I.rwy.addEventListener('input', applyDbL);
-  rwySel.addEventListener('change', () => { I.rwy.value = rwySel.value; I.rwy.dispatchEvent(new Event('input')); });
+  rwySel.addEventListener('change', () => { I.rwy.value = rwySel.value; I.rwy.dispatchEvent(new Event('input')); keepPick(); });
+  I.rwy.addEventListener('change', keepPick);
   const windSubEl = subEl(), oatSub = subEl(), qnhSub = subEl();
   const updWind = () => { const hdg = C.runwayHeading(I.rwy.value); const w = wndKt(I.wind); windSubEl.textContent = hdg !== null && ok(w.dir, w.spd) ? windSub(C.windComponents(w.dir, w.spd, hdg), true, w.gust) : ''; updSubs(I, oatSub, qnhSub); };
   const onAny = () => { updWind(); if (restoring) return; clearRes(); saveCurrent(false); };

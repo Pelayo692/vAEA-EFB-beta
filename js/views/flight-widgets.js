@@ -22,7 +22,9 @@ export const DEFAULT_WIDGETS = [
   { id: 'salida', size: 's' }, { id: 'llegada', size: 's' }, { id: 'combustible', size: 's' }, { id: 'pesos', size: 's' },
   { id: 'notam', size: 's' }, { id: 'atc', size: 's' }, { id: 'tiempo', size: 's' }, { id: 'ofp', size: 's' },
 ];
-const SIZE_TXT = { s: '1×1', w: '2×1', l: '2×2' };
+const SIZE_TXT = { s: '1×1', w: '2×1', t: '1×2', l: '2×2' };
+/** Colores que se pueden elegir para cada widget (el primero, «auto», es el suyo). */
+const HUES = [null, '#4a63d8', '#8a55cf', '#c2358e', '#d9363e', '#f08a24', '#e8a100', '#1f9d63', '#19a7a0', '#3fa6e0', '#7a849e'];
 
 const MON = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'], MONE = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const dmz = (ms) => { const d = new Date(ms); return `${d.getUTCDate()} ${(lang === 'en' ? MONE : MON)[d.getUTCMonth()]} ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}Z`; };
@@ -55,12 +57,20 @@ function catalog(c) {
   }
 
   // ── Catálogo ──────────────────────────────────────────────────────────────
+  const rwyOf = (a) => (c.rwyOf ? c.rwyOf(a) : (c.rwyInfo(a)?.has ? c.rwyInfo(a).list[0] : a.a?.rwy || ''));
+  const wtxt = (w) => (w ? `${w.vrb ? 'VRB' : String(w.dir).padStart(3, '0')}/${w.spd}${w.gust ? `G${w.gust}` : ''} kt` : '–');
+  const ROSE = { s: 76, w: 92, t: 128, l: 190 };
   const CAT = {
-    horario: { ic: 'clock', hue: '#4a63d8', t: T('Horario', 'Schedule'), d: T('Calzos, despegue y llegada prevista', 'Blocks, takeoff and estimated arrival'), sizes: ['s', 'w'], tab: 'horarios',
+    horario: { ic: 'clock', hue: '#4a63d8', fill: 'solid', t: T('Horario', 'Schedule'), d: T('Calzos, despegue y llegada prevista', 'Blocks, takeoff and estimated arrival'), sizes: ['s', 'w', 't'], tab: 'horarios',
       render(size) {
-        const lab = h('div', { class: 'fwd-l' }), v = big('–'), s1 = line(), s2 = line();
+        const lab = h('div', { class: 'fwd-l' }), v = big('–'), s1 = line(), s2 = line(), tl = h('ol', { class: `fwd-tl${size === 't' ? ' v' : ''}` });
+        const paintTl = (st) => {
+          const ms = [[T('Calzos fuera', 'Off blocks'), t.schedOut, st.air || st.arrived], [T('Despegue', 'Takeoff'), t.estOff, st.air || st.arrived], [T('Aterrizaje', 'Landing'), st.arrived ? st.onAt : st.eta || t.estOn, st.arrived], [T('Calzos dentro', 'On blocks'), t.schedIn, false]].filter((x) => x[1]);
+          clear(tl); ms.forEach(([n, at, dn]) => tl.append(h('li', { class: dn ? 'done' : '' }, h('i', {}), h('span', {}, n), h('b', {}, fmtZ(at)))));
+        };
         const upd = () => {
           const st = c.state();
+          if (size !== 's') paintTl(st);
           if (st.arrived) { lab.textContent = T('En destino', 'At destination'); v.textContent = fmtZ(st.onAt); s1.textContent = T('Aterrizaje', 'Landing'); s2.textContent = t.schedIn ? `${T('Calzos dentro previstos', 'Scheduled on blocks')} ${fmtZ(t.schedIn)}` : ''; return; }
           if (st.air && st.eta) {
             lab.textContent = T('Aterrizaje previsto', 'Estimated landing'); v.textContent = fmtZ(st.eta);
@@ -72,13 +82,13 @@ function catalog(c) {
           if (!std) { v.textContent = '–'; s1.textContent = T('El plan no trae hora', 'No time in the plan'); return; }
           const m = Math.round((std - Date.now()) / 60000), a = Math.abs(m), txt = a >= 600 ? `${Math.floor(a / 60)} h` : a >= 60 ? `${Math.floor(a / 60)} h ${a % 60} min` : `${a} min`;
           v.textContent = m >= 0 ? T(`en ${txt}`, `in ${txt}`) : T(`hace ${txt}`, `${txt} ago`);
-          s1.className = 'fwd-s'; s1.textContent = `${fmtZ(std)}${size === 'w' && t.estOff ? ` · ${T('despegue', 'takeoff')} ${fmtZ(t.estOff)}` : ''}`;
-          s2.textContent = t.schedIn ? `${T('Calzos dentro', 'On blocks')} ${fmtZ(t.schedIn)}` : '';
+          s1.className = 'fwd-s'; s1.textContent = fmtZ(std);
+          s2.textContent = size === 's' && t.schedIn ? `${T('Calzos dentro', 'On blocks')} ${fmtZ(t.schedIn)}` : '';
         };
         upd();
-        return { tone: 'blue', body: h('div', {}, lab, v, s1, s2), update: upd };
+        return { body: h('div', { class: `fwd-hr ${size}` }, h('div', {}, lab, v, s1, s2), size === 's' ? null : tl), update: upd };
       } },
-    perfil: { ic: 'chart', hue: '#8a55cf', t: T('Perfil del vuelo', 'Flight profile'), d: T('Perfil vertical y posición del avión', 'The flight from the side, with your aircraft'), sizes: ['w', 'l'], tab: 'perfil',
+    perfil: { ic: 'chart', hue: '#8a55cf', t: T('Perfil del vuelo', 'Flight profile'), d: T('Perfil vertical y posición del avión', 'The flight from the side, with your aircraft'), sizes: ['w', 'l', 's'], tab: 'perfil',
       render(size) {
         if (pts.length < 3 || !total) return { body: line(T('El plan no trae altitudes por punto.', 'The plan has no altitudes per point.')) };
         const W = 1000, H = 300, top = Math.max(10000, ...pts.map((p) => p.altFt)) * 1.12;
@@ -92,35 +102,42 @@ function catalog(c) {
           [.25, .5, .75].map((k) => svg('line', { x1: 0, x2: W, y1: H * k, y2: H * k, class: 'gr', 'vector-effect': 'non-scaling-stroke' })),
           svg('path', { d: area, fill: `url(#${gid})`, opacity: '.28' }), svg('path', { d: area, fill: `url(#${gid})`, 'clip-path': `url(#${gid}c)` }),
           svg('path', { d: ln, class: 'tl', 'vector-effect': 'non-scaling-stroke' }));
-        const marks = [toc, tod].filter(Boolean).map((p) => h('span', { class: 'fwp-m', style: { left: px(p.cum), top: py(p.altFt) } }, h('i', {}), h('b', {}, `${p.ident.toUpperCase()}${p === toc ? ` ${lvl(p.altFt)}` : ''}`)));
+        // En grande se ven también los puntos del plan con su nombre (sin pisarse).
+        const named = size === 'l' ? (() => { let last = -1e9; return pts.filter((p) => !/^(TOC|TOD)$/i.test(p.ident) && p.cum > total * 0.04 && p.cum < total * 0.96 && /^[A-Z]{3,5}$/.test(p.ident || '')).filter((p) => { const ok = p.cum - last > total / 9; if (ok) last = p.cum; return ok; }); })() : [];
+        const fixes = named.map((p) => h('span', { class: 'fwp-x', style: { left: px(p.cum), top: py(p.altFt) } }, h('i', {}), h('em', {}, p.ident)));
+        const marks = [toc, tod].filter(Boolean).map((p) => h('span', { class: 'fwp-m', style: { left: px(p.cum), top: py(p.altFt) } }, h('i', {}), h('b', {}, `${p.ident.toUpperCase()}${p === toc && size !== 's' ? ` ${lvl(p.altFt)}` : ''}`)));
         const plane = h('span', { class: 'fwp-pl', style: { display: 'none' } }, svg('svg', { viewBox: '-17 -13 34 26', width: 30, height: 23, 'aria-hidden': 'true' }, svg('path', { d: PLANE })));
-        const wrap = h('div', { class: 'fwp' }, ch, ...marks, plane);
-        const foot = h('div', { class: 'fwp-f' }, h('b', {}, flight.dep.icao || ''), h('span', {}, `${fmtNum(Math.round(o.distNm || total))} NM${o.cruiseAlt ? ` · ${lvl(o.cruiseAlt)}` : ''}`), h('b', {}, flight.arr.icao || ''));
+        const wrap = h('div', { class: 'fwp' }, ch, ...fixes, ...marks, plane);
+        const foot = h('div', { class: 'fwp-f' }, h('b', {}, flight.dep.icao || ''), size === 's' ? h('span', {}, o.cruiseAlt ? lvl(o.cruiseAlt) : '') : h('span', {}, `${fmtNum(Math.round(o.distNm || total))} NM${o.cruiseAlt ? ` · ${lvl(o.cruiseAlt)}` : ''}`), h('b', {}, flight.arr.icao || ''));
+        const wp = pts.map((p) => c.tailOf(p.ref)).filter(isNum), avg = wp.length ? wp.reduce((a, b) => a + b, 0) / wp.length : null;
+        const stats = size === 'l' ? h('div', { class: 'fwd-chips' }, ...[[T('En ruta', 'En route'), t.eteS ? fmtDur(t.eteS) : null], ['TOC', toc ? `${fmtNum(Math.round(toc.cum))} NM` : null], ['TOD', tod ? `${fmtNum(Math.round(total - tod.cum))} NM ${T('antes', 'out')}` : null],
+          [T('Viento medio', 'Average wind'), isNum(avg) ? `${avg >= 0 ? T('cola', 'tail') : T('cara', 'head')} ${fmtNum(Math.abs(Math.round(avg)))} kt` : null]].filter((x) => x[1]).map(([k, val]) => h('span', {}, h('small', {}, k), h('b', {}, val)))) : null;
         const upd = () => {
           const st = c.state();
           if (st.air && st.p) { clipR.setAttribute('width', X(st.p.along).toFixed(1)); plane.style.display = ''; plane.style.left = px(st.p.along); plane.style.top = py(isNum(st.d?.altFt) ? st.d.altFt : 0); }
           else { clipR.setAttribute('width', W); plane.style.display = 'none'; }
         };
         upd();
-        return { body: h('div', { class: 'fwp-b' }, wrap, foot), update: upd };
+        return { body: h('div', { class: 'fwp-b' }, wrap, foot, stats), update: upd };
       } },
     briefing: { ic: 'check', hue: '#e8a100', t: 'Briefing', d: T('Si está firmado o falta firmarlo', 'Whether it is signed'), sizes: ['s', 'w'], tab: 'briefing',
-      render() {
+      render(size) {
         const sg = c.getSign(flight);
-        if (sg) return { tone: 'green', body: h('div', {}, big(T('Firmado', 'Signed')), line(fmtZ(sg.at)), sg.name ? line(shownName(sg.name, T('Piloto', 'Pilot'))) : null) };
-        return { tone: 'amber', body: h('div', {}, big(T('Sin firmar', 'Not signed')), line(T('Fírmalo antes de calzos fuera.', 'Sign it before off blocks.')),
+        if (sg) return { lock: true, hue: '#1f9d63', body: h('div', {}, big(T('Firmado', 'Signed')), line(fmtZ(sg.at)), sg.name ? line(sg.name) : null, size === 'w' ? line(T('Si cambias de plan, habrá que volver a firmarlo.', 'A new plan will need a new signature.')) : null) };
+        return { lock: true, hue: '#f0a400', body: h('div', {}, big(T('Sin firmar', 'Not signed')), line(T('Fírmalo antes de calzos fuera.', 'Sign it before off blocks.')),
           h('button', { class: 'btn small fwd-go fwd-sign', type: 'button', onClick: (e) => { e.stopPropagation(); c.open('briefing'); } }, T('Firmar', 'Sign'))) };
       } },
-    salida: { ic: 'flight', hue: '#19a7a0', t: T('Salida', 'Departure'), d: T('Pista, viento y QNH de salida', 'Departure runway, wind and QNH'), sizes: ['s', 'w'], tab: 'pistas', render: (size) => airport('dep', size) },
-    llegada: { ic: 'ground', hue: '#6a6ff0', t: T('Llegada', 'Arrival'), d: T('Pista, viento y QNH de destino', 'Arrival runway, wind and QNH'), sizes: ['s', 'w'], tab: 'pistas', render: (size) => airport('arr', size) },
-    combustible: { ic: 'bolt', hue: '#f08a24', t: T('Combustible', 'Fuel'), d: T('Al despegue y, en vuelo, real contra el plan', 'At takeoff and, in flight, actual vs plan'), sizes: ['s', 'w'], tab: 'plan', sub: 'fuel',
-      render() {
-        const fu = o.fuel || {}, v = big('–'), s1 = line(), s2 = line(), C = 2 * Math.PI * 40;
-        const parts = [['#9aa6d6', fu.taxi], ['#4a63d8', fu.trip], ['#d6409f', fu.contingency], ['#e8a100', fu.alternate], ['#1f9d63', fu.reserve], ['#3fa6e0', fu.extra]].filter((x) => isNum(x[1]) && x[1] > 0);
-        const sum = parts.reduce((a, x) => a + x[1], 0) || 1; let acc = 0;
-        const segs = parts.map(([col, val]) => { const L = (C * val) / sum, el = svg('circle', { cx: 50, cy: 50, r: 40, class: 'sg', stroke: col, 'stroke-dasharray': `${Math.max(0, L - 1.5).toFixed(1)} ${C.toFixed(1)}`, 'stroke-dashoffset': (-acc).toFixed(1) }); acc += L; return el; });
-        const ringEl = svg('svg', { viewBox: '0 0 100 100', width: 92, height: 92, class: 'fwd-ring', 'aria-hidden': 'true' }, svg('circle', { cx: 50, cy: 50, r: 40, class: 'bg' }), svg('g', { transform: 'rotate(-90 50 50)' }, ...segs));
-        const legend = h('div', { class: 'fwd-fl' }, ...[['#4a63d8', T('trayecto', 'trip'), fu.trip], ['#e8a100', T('altern.', 'altn'), fu.alternate], ['#1f9d63', T('reserva', 'reserve'), fu.reserve]].filter((x) => isNum(x[2])).map(([col, n, val]) => h('span', {}, h('s', { style: { background: col } }), `${n} ${fmtNum(W8(val))}`)));
+    salida: { ic: 'flight', hue: '#19a7a0', t: T('Salida', 'Departure'), d: T('Pista, viento y QNH de salida', 'Departure runway, wind and QNH'), sizes: ['s', 'w', 't', 'l'], tab: 'pistas', render: (size) => airport('dep', size) },
+    llegada: { ic: 'ground', hue: '#6a6ff0', t: T('Llegada', 'Arrival'), d: T('Pista, viento y QNH de destino', 'Arrival runway, wind and QNH'), sizes: ['s', 'w', 't', 'l'], tab: 'pistas', render: (size) => airport('arr', size) },
+    combustible: { ic: 'bolt', hue: '#f08a24', t: T('Combustible', 'Fuel'), d: T('Al despegue y, en vuelo, real contra el plan', 'At takeoff and, in flight, actual vs plan'), sizes: ['s', 'w', 't'], tab: 'plan', sub: 'fuel',
+      render(size) {
+        const fu = o.fuel || {}, v = big('–'), s1 = line(), s2 = line(), C = 2 * Math.PI * 40, rs = { s: 92, w: 104, t: 128 }[size] || 92;
+        const ALL = [['#9aa6d6', T('rodaje', 'taxi'), fu.taxi], ['#4a63d8', T('trayecto', 'trip'), fu.trip], ['#d6409f', T('contingencia', 'contingency'), fu.contingency], ['#e8a100', T('alternativo', 'alternate'), fu.alternate], ['#1f9d63', T('reserva', 'reserve'), fu.reserve], ['#3fa6e0', 'extra', fu.extra]].filter((x) => isNum(x[2]) && x[2] > 0);
+        const sum = ALL.reduce((a, x) => a + x[2], 0) || 1; let acc = 0;
+        const segs = ALL.map(([col, , val]) => { const L = (C * val) / sum, el = svg('circle', { cx: 50, cy: 50, r: 40, class: 'sg', stroke: col, 'stroke-dasharray': `${Math.max(0, L - 1.5).toFixed(1)} ${C.toFixed(1)}`, 'stroke-dashoffset': (-acc).toFixed(1) }); acc += L; return el; });
+        const ringEl = svg('svg', { viewBox: '0 0 100 100', width: rs, height: rs, class: 'fwd-ring', 'aria-hidden': 'true' }, svg('circle', { cx: 50, cy: 50, r: 40, class: 'bg' }), svg('g', { transform: 'rotate(-90 50 50)' }, ...segs));
+        const shown = size === 's' ? ALL.filter((x) => ['#4a63d8', '#e8a100', '#1f9d63'].includes(x[0])) : ALL;
+        const legend = h('div', { class: `fwd-fl ${size}` }, ...shown.map(([col, n, val]) => h('span', {}, h('s', { style: { background: col } }), n, h('b', {}, fmtNum(W8(val))))));
         const upd = () => {
           const st = c.state(), fNow = st.air && isNum(st.d?.fuelKg) && st.d.fuelKg > 0 ? weightOut(st.d.fuelKg, 'kg') : null;
           if (fNow !== null && st.p) {
@@ -136,93 +153,110 @@ function catalog(c) {
           s2.textContent = [fu.minTakeoff && `${T('mín.', 'min')} ${fmtNum(W8(fu.minTakeoff))}`, ramp && `${T('rampa', 'ramp')} ${fmtNum(W8(ramp))}`].filter(Boolean).join(' · ');
         };
         upd();
-        return { body: h('div', {}, h('div', { class: 'fwd-row' }, ringEl, h('div', { class: 'fwd-mn' }, v, s1, s2)), legend), update: upd };
+        return { body: h('div', { class: `fwd-fu ${size}` }, h('div', { class: 'fwd-row' }, ringEl, h('div', { class: 'fwd-mn' }, v, s1, s2)), legend), update: upd };
       } },
-    pesos: { ic: 'layers', hue: '#7a8cf0', t: T('Pesos', 'Weights'), d: T('ZFW, TOW y LDW contra sus máximos', 'ZFW, TOW and LDW vs limits'), sizes: ['s', 'w'], detail: () => weightsDetail(),
+    pesos: { ic: 'layers', hue: '#7a8cf0', t: T('Pesos', 'Weights'), d: T('ZFW, TOW y LDW contra sus máximos', 'ZFW, TOW and LDW vs limits'), sizes: ['s', 'w', 't'], detail: () => weightsDetail(),
       render(size) {
         const w = o.weights || {}, rows = [['ZFW', w.zfw, w.maxZfw], ['TOW', w.tow, w.maxTow], ['LDW', w.ldw, w.maxLdw]].filter((r) => r[1] && r[2]);
         if (!rows.length) return { body: line(T('El plan no trae pesos.', 'The plan has no weights.')) };
         const lim = rows.reduce((b, r) => (!b || r[2] - r[1] < b[2] - b[1] ? r : b), null);
-        return { body: h('div', {}, h('div', { class: 'fwd-wt' }, ...rows.map(([n, v, m]) => h('div', { class: n === lim[0] ? 'lim' : '' }, h('span', {}, n), h('b', {}, fmtNum(W8(v))),
-          h('small', {}, size === 'w' ? `${T('máx.', 'max')} ${fmtNum(W8(m))} · ${T('margen', 'margin')} ${fmtNum(W8(m - v))}` : `+${fmtNum(W8(m - v))}`)))),
-          line(`${unit}${w.pax ? ` · ${fmtNum(w.pax)} ${T('pasajeros', 'passengers')}` : ''}`)) };
+        const onb = size === 't' ? h('dl', { class: 'fwd-dl' }, ...[[T('Pasajeros', 'Passengers'), isNum(w.pax) ? fmtNum(w.pax) : null], [T('Equipaje', 'Baggage'), isNum(w.bags) ? fmtNum(w.bags) : null], [T('Carga', 'Cargo'), isNum(w.cargo) ? `${fmtNum(W8(w.cargo))} ${unit}` : null], [T('Carga de pago', 'Payload'), isNum(w.payload) ? `${fmtNum(W8(w.payload))} ${unit}` : null]].filter((x) => x[1]).flatMap(([k, val]) => [h('dt', {}, k), h('dd', {}, val)])) : null;
+        return { body: h('div', {}, h('div', { class: 'fwd-wt' }, ...rows.map(([n, val, m]) => h('div', { class: n === lim[0] ? 'lim' : '' }, h('span', {}, n), h('b', {}, fmtNum(W8(val))),
+          h('small', {}, size === 's' ? `+${fmtNum(W8(m - val))}` : `${T('máx.', 'max')} ${fmtNum(W8(m))} · ${T('margen', 'margin')} ${fmtNum(W8(m - val))}`)))),
+          size === 't' ? h('div', { class: 'fwx-call fwd-call' }, T(`El más ajustado es ${lim[0]}.`, `The tightest is ${lim[0]}.`)) : line(`${unit}${w.pax ? ` · ${fmtNum(w.pax)} ${T('pasajeros', 'passengers')}` : ''}`), onb) };
       } },
-    notam: { ic: 'warn', hue: '#e8a100', t: 'NOTAM', d: T('Cuántos hay y si afectan a pistas', 'How many and whether they affect runways'), sizes: ['s', 'w'], detail: () => notamDetail(),
+    notam: { ic: 'warn', hue: '#e8a100', t: 'NOTAM', d: T('Cuántos hay y si afectan a pistas', 'How many and whether they affect runways'), sizes: ['s', 'w', 't', 'l'], detail: () => notamDetail(),
       render(size) {
         const all = activeNotams(o.notams || [], t.schedOut ?? null, t.schedIn ?? null), cl = all.map((n) => ({ n, c: classifyNotam(n) }));
-        const imp = cl.filter((x) => x.c.kind !== 'other');
-        return { tone: imp.length ? 'warn' : '', body: h('div', {}, big(fmtNum(all.length)),
+        const ORD = { rwy: 0, ad: 1, nav: 2, air: 3 }, imp = cl.filter((x) => x.c.kind !== 'other').sort((a, b) => ORD[a.c.kind] - ORD[b.c.kind]);
+        const nList = { s: 0, w: 2, t: 4, l: 6 }[size] || 0;
+        return { warn: imp.length > 0, body: h('div', {}, big(fmtNum(all.length)),
           line(!all.length ? T('Sin NOTAM en el plan.', 'No NOTAMs in the plan.') : imp.length ? T(`${imp.length} afectan a pistas, ayudas, aeródromo o espacio aéreo.`, `${imp.length} affect runways, navaids, aerodrome or airspace.`) : T('Ninguno afecta a pistas, ayudas ni espacio aéreo.', 'None affect runways, navaids or airspace.')),
           imp.length ? h('div', { class: 'fwd-nk' }, ...[['rwy', T('Pista', 'Runway')], ['ad', T('Aeródromo', 'Aerodrome')], ['nav', T('Ayudas', 'Navaids')], ['air', T('Espacio', 'Airspace')]].map(([k, n]) => [n, imp.filter((x) => x.c.kind === k).length]).filter((x) => x[1]).map(([n, k]) => h('span', {}, h('b', {}, k), ` ${n}`))) : null,
-          size === 'w' ? imp.slice(0, 2).map((x) => h('div', { class: 'fwd-not' }, h('b', {}, x.n.icao), ` ${brief(x.n, 70)}`)) : null) };
+          ...imp.slice(0, nList).map((x) => h('div', { class: 'fwd-not' }, h('b', {}, x.n.icao), ` ${brief(x.n, size === 'l' ? 120 : 70)}`))) };
       } },
-    atc: { ic: 'globe', hue: '#1f9d63', t: T('ATC en VATSIM', 'ATC on VATSIM'), d: T('Controladores y ATIS en tus aeropuertos', 'Controllers and ATIS at your airports'), sizes: ['s', 'w'], detail: () => c.atcPanel(),
+    atc: { ic: 'globe', hue: '#1f9d63', t: T('ATC en VATSIM', 'ATC on VATSIM'), d: T('Controladores y ATIS en tus aeropuertos', 'Controllers and ATIS at your airports'), sizes: ['s', 'w', 't'], detail: () => c.atcPanel(),
       render(size) {
-        const rows = (c.aps || []).filter((a) => a.role !== 'alt' || size === 'w').map((a) => {
-          const n = c.live?.net?.[a.icao], atis = (n?.atis || []).map((x) => x.code).filter(Boolean), atc = (n?.atc || []).map((x) => x.kind || x.call);
-          const txt = [atis.length ? `ATIS ${atis.join('/')}` : null, ...atc].filter(Boolean).join(' · ');
-          return h('div', { class: 'fwd-atc' }, h('i', { class: `dot${txt ? '' : ' off'}` }), h('b', {}, a.icao), h('span', {}, txt || T('sin ATC', 'no ATC')));
+        const rows = (c.aps || []).filter((a) => a.role !== 'alt' || size !== 's').map((a) => {
+          const n = c.live?.net?.[a.icao], atis = (n?.atis || []).map((x) => x.code).filter(Boolean), atc = n?.atc || [];
+          const txt = [atis.length ? `ATIS ${atis.join('/')}` : null, ...atc.map((x) => x.kind || x.call)].filter(Boolean).join(' · ');
+          const head = h('div', { class: 'fwd-atc' }, h('i', { class: `dot${txt ? '' : ' off'}` }), h('b', {}, a.icao), h('span', {}, size === 't' ? (txt ? '' : T('sin ATC', 'no ATC')) : txt || T('sin ATC', 'no ATC')));
+          if (size !== 't' || !txt) return head;
+          return h('div', {}, head, h('ul', { class: 'fwd-atl' }, ...(n?.atis || []).map((x) => h('li', {}, h('span', {}, `ATIS ${x.code || ''}`), h('b', {}, x.freq || ''))), ...atc.map((x) => h('li', {}, h('span', {}, x.call), h('b', {}, x.freq || '')))));
         });
         const on = (c.aps || []).some((a) => (c.live?.net?.[a.icao]?.atc || []).length || (c.live?.net?.[a.icao]?.atis || []).length);
         return { hue: on ? '#1f9d63' : '#7a849e', body: h('div', {}, ...rows, c.live?.netOk === false ? line(T('VATSIM sin datos ahora mismo.', 'No VATSIM data right now.')) : null) };
       } },
-    tiempo: { ic: 'cloud', hue: '#3fa6e0', t: T('Tiempo', 'Weather'), d: T('Categoría y viento de cada aeropuerto', 'Category and wind at each airport'), sizes: ['s', 'w', 'l'], tab: 'tiempo',
+    tiempo: { ic: 'cloud', hue: '#3fa6e0', t: T('Tiempo', 'Weather'), d: T('Categoría y viento de cada aeropuerto', 'Category and wind at each airport'), sizes: ['s', 'w', 't', 'l'], tab: 'tiempo',
       render(size) {
         const rows = (c.aps || []).map((a) => {
           const m = c.wxCard(a), w = m?.wind;
           return h('div', { class: 'fwd-wx' }, h('b', {}, a.icao), catBadge(m) || h('span', { class: 'fwd-cat off' }, '–'),
-            h('span', {}, w ? `${w.vrb ? 'VRB' : String(w.dir).padStart(3, '0')}/${w.spd}${w.gust ? `G${w.gust}` : ''}` : '–'),
+            h('span', {}, w ? wtxt(w).replace(' kt', '') : '–'),
             size !== 's' && m ? h('span', { class: 'mu' }, fmtPressure(m.qnh_hpa)) : null,
-            size === 'l' ? h('div', { class: 'fwd-raw' }, c.metarRaw(a) || '') : null);
+            size === 'l' || size === 't' ? h('div', { class: 'fwd-raw' }, c.metarRaw(a) || '') : null);
         });
         return { body: h('div', {}, ...rows) };
       } },
-    ofp: { ic: 'list', hue: '#c2358e', t: T('Plan de vuelo', 'Flight plan'), d: T('El OFP de SimBrief completo', 'The full SimBrief OFP'), sizes: ['s'], tab: 'ofp',
-      render() {
-        return { tone: 'mag', body: h('div', {}, big('OFP'), line([o.cruiseAlt ? lvl(o.cruiseAlt) : null, o.costIndex !== null && o.costIndex !== undefined ? `CI ${o.costIndex}` : null, o.distNm ? `${fmtNum(Math.round(o.distNm))} NM` : null].filter(Boolean).join(' · ')),
-          t.generatedMs ? line(`${T('Generado', 'Generated')} ${fmtZ(t.generatedMs)}`) : null) };
+    ofp: { ic: 'list', hue: '#c2358e', fill: 'solid', t: T('Plan de vuelo', 'Flight plan'), d: T('El OFP de SimBrief completo', 'The full SimBrief OFP'), sizes: ['s', 'w'], tab: 'ofp',
+      render(size) {
+        const meta = line([o.cruiseAlt ? lvl(o.cruiseAlt) : null, o.costIndex !== null && o.costIndex !== undefined ? `CI ${o.costIndex}` : null, o.distNm ? `${fmtNum(Math.round(o.distNm))} NM` : null].filter(Boolean).join(' · '));
+        return { body: h('div', {}, big('OFP'), meta, t.generatedMs ? line(`${T('Generado', 'Generated')} ${fmtZ(t.generatedMs)}`) : null,
+          size === 'w' && (flight.route || o.route) ? h('div', { class: 'fwd-rt' }, `${flight.dep.icao || ''} ${flight.route || o.route} ${flight.arr.icao || ''}`) : null) };
       } },
-    alternativo: { ic: 'target', hue: '#b03fc4', t: T('Alternativo', 'Alternate'), d: T('Tiempo y combustible del alternativo', 'Alternate weather and fuel'), sizes: ['s', 'w'], detail: () => altDetail(),
-      render() {
+    alternativo: { ic: 'target', hue: '#b03fc4', t: T('Alternativo', 'Alternate'), d: T('Tiempo y combustible del alternativo', 'Alternate weather and fuel'), sizes: ['s', 'w', 't'], detail: () => altDetail(),
+      render(size) {
         const a = ap('alt');
         if (!a) return { body: line(T('El plan no trae alternativo.', 'The plan has no alternate.')) };
-        const m = c.wxCard(a), w = m?.wind;
-        return { badge: catBadge(m), body: h('div', {}, big(a.icao), line(a.name || ''), o.fuel?.alternate ? line(`${fmtNum(W8(o.fuel.alternate))} ${unit} ${T('hasta allí', 'to get there')}`) : null,
-          w ? line(`${T('Viento', 'Wind')} ${w.vrb ? 'VRB' : String(w.dir).padStart(3, '0')}/${w.spd} kt`) : null) };
+        const m = c.wxCard(a), w = m?.wind, rwy = rwyOf(a);
+        const info = h('div', { class: 'fwd-mn' }, big(a.icao), line(a.name || ''), o.fuel?.alternate ? line(`${fmtNum(W8(o.fuel.alternate))} ${unit} ${T('hasta allí', 'to get there')}`) : null,
+          w ? line(`${T('Viento', 'Wind')} ${wtxt(w)}`) : null, size !== 's' && m ? line(`QNH ${fmtPressure(m.qnh_hpa)}`) : null);
+        if (size === 's') return { badge: catBadge(m), body: info };
+        return { badge: catBadge(m), body: h('div', { class: `fwd-ap ${size}` }, rose(rwy ? runwayHeading(rwy) : null, w, ROSE[size]), info) };
       } },
-    viento: { ic: 'map', hue: '#19a7a0', t: T('Viento en ruta', 'En-route wind'), d: T('Cola o cara a lo largo del vuelo', 'Tail or head along the flight'), sizes: ['w', 'l'], tab: 'enruta',
+    viento: { ic: 'map', hue: '#19a7a0', t: T('Viento en ruta', 'En-route wind'), d: T('Cola o cara a lo largo del vuelo', 'Tail or head along the flight'), sizes: ['w', 'l', 's'], tab: 'enruta',
       render(size) {
         const wp = pts.map((p) => ({ cum: p.cum, t: c.tailOf(p.ref) })).filter((x) => isNum(x.t));
         if (wp.length < 2) return { body: line(T('El plan no trae viento por punto.', 'The plan has no wind per point.')) };
-        const W = 460, H = size === 'l' ? 260 : 96, mx = Math.max(20, ...wp.map((x) => Math.abs(x.t))), mid = H / 2, X = (nm) => 6 + ((W - 12) * nm) / total, Y = (v) => mid - (v / mx) * (mid - 8);
+        const W = 1000, H = 300, mx = Math.max(20, ...wp.map((x) => Math.abs(x.t))), mid = H / 2, X = (nm) => (W * nm) / total, Y = (val) => mid - (val / mx) * (mid - 12);
         const d = wp.map((x, i) => `${i ? 'L' : 'M'}${X(x.cum).toFixed(1)} ${Y(x.t).toFixed(1)}`).join(' ');
-        const avg = wp.reduce((s, x) => s + x.t, 0) / wp.length;
-        return { body: h('div', {}, svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'fwd-prof', role: 'img', 'aria-label': T('Componente de viento a lo largo de la ruta', 'Wind component along the route') },
-          svg('line', { x1: 0, x2: W, y1: mid, y2: mid, class: 'g' }), svg('path', { d: `${d} L${X(wp[wp.length - 1].cum)} ${mid} L${X(wp[0].cum)} ${mid} Z`, class: 'wa' }), svg('path', { d, class: 'wl' }),
-          svg('text', { x: 4, y: 12, class: 'lb' }, T('cola', 'tail')), svg('text', { x: 4, y: H - 4, class: 'lb' }, T('cara', 'head'))),
-        line(`${T('Media', 'Average')}: ${avg >= 0 ? T('cola', 'tail') : T('cara', 'head')} ${fmtNum(Math.abs(Math.round(avg)))} kt`)) };
+        const avg = wp.reduce((s, x) => s + x.t, 0) / wp.length, mxT = Math.max(...wp.map((x) => x.t)), mnT = Math.min(...wp.map((x) => x.t));
+        const chart = h('div', { class: 'fwp' }, svg('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', class: 'fwp-svg', role: 'img', 'aria-label': T('Componente de viento a lo largo de la ruta', 'Wind component along the route') },
+          svg('line', { x1: 0, x2: W, y1: mid, y2: mid, class: 'gr', 'vector-effect': 'non-scaling-stroke' }),
+          svg('path', { d: `${d} L${X(wp[wp.length - 1].cum)} ${mid} L${X(wp[0].cum)} ${mid} Z`, class: 'wa' }), svg('path', { d, class: 'wl', 'vector-effect': 'non-scaling-stroke' })),
+          h('em', { class: 'fwv-t' }, T('cola', 'tail')), h('em', { class: 'fwv-h' }, T('cara', 'head')));
+        const avgTxt = `${avg >= 0 ? T('cola', 'tail') : T('cara', 'head')} ${fmtNum(Math.abs(Math.round(avg)))} kt`;
+        if (size === 's') return { body: h('div', { class: 'fwp-b' }, h('div', {}, big(avgTxt, 'sm'), line(T('de media', 'on average'))), chart) };
+        return { body: h('div', { class: 'fwp-b' }, chart, line(`${T('Media', 'Average')}: ${avgTxt}`),
+          size === 'l' ? h('div', { class: 'fwd-chips' }, h('span', {}, h('small', {}, T('Más cola', 'Most tail')), h('b', {}, `${fmtNum(Math.round(Math.max(0, mxT)))} kt`)), h('span', {}, h('small', {}, T('Más cara', 'Most head')), h('b', {}, `${fmtNum(Math.round(Math.max(0, -mnT)))} kt`))) : null) };
       } },
-    performance: { ic: 'calc', hue: '#4a63d8', t: 'Performance', d: T('Abre el cálculo de despegue', 'Opens the takeoff calculation'), sizes: ['s'], app: 'calculos',
-      render() {
-        const a = ap('dep'), info = a ? c.rwyInfo(a) : null, rwy = info?.has ? info.list[0] : a?.a?.rwy || '';
-        return { body: h('div', {}, big(T('Despegue', 'Takeoff'), 'sm'), line(a ? `${a.icao}${rwy ? ` · ${T('pista', 'rwy')} ${rwy}` : ''}` : ''), line(T('Toca para calcular V1, VR, V2 y empuje.', 'Tap to compute V1, VR, V2 and thrust.'))) };
+    performance: { ic: 'calc', hue: '#4a63d8', t: 'Performance', d: T('Abre el cálculo de despegue', 'Opens the takeoff calculation'), sizes: ['s', 'w'], app: 'calculos',
+      render(size) {
+        const a = ap('dep'), rwy = a ? rwyOf(a) : '', m = a ? c.wxCard(a) : null, cp = rwy && m ? c.comps(m, rwy) : null;
+        const txt = h('div', { class: 'fwd-mn' }, big(T('Despegue', 'Takeoff'), 'sm'), line(a ? `${a.icao}${rwy ? ` · ${T('pista', 'rwy')} ${rwy}` : ''}` : ''),
+          size === 'w' && cp ? line(`${cp.head < -0.5 ? T('Cola', 'Tail') : T('Cara', 'Head')} ${Math.round(Math.abs(cp.head))} kt · ${T('través', 'cross')} ${Math.round(cp.cross)} kt${m ? ` · QNH ${fmtPressure(m.qnh_hpa)}` : ''}`) : null,
+          line(T('Toca para calcular V1, VR, V2 y empuje.', 'Tap to compute V1, VR, V2 and thrust.')));
+        if (size === 's') return { body: txt };
+        return { body: h('div', { class: 'fwd-ap w' }, rose(rwy ? runwayHeading(rwy) : null, m?.wind, ROSE.w), txt) };
       } },
   };
 
   function airport(role, size) {
     const a = ap(role);
     if (!a) return { body: line(T('Sin aeropuerto en el plan.', 'No airport in the plan.')) };
-    const m = c.wxCard(a), info = c.rwyInfo(a), rwy = info?.has ? info.list[0] : a.a?.rwy || '', cp = rwy ? c.comps(m, rwy) : null;
-    const hd = cp ? Math.round(Math.abs(cp.head)) : null, tail = cp && cp.head < -0.5;
-    return { badge: catBadge(m), body: h('div', {},
-      h('div', { class: 'fwd-icao' }, a.icao),
-      h('div', { class: 'fwd-row' }, rose(rwy ? runwayHeading(rwy) : null, m?.wind, size === 'w' ? 92 : 76),
-        h('div', {}, big(rwy || '–', 'rw'),
+    const m = c.wxCard(a), info = c.rwyInfo(a), rwy = rwyOf(a), cp = rwy ? c.comps(m, rwy) : null, mine = !!c.pickOf?.(a);
+    const hd = cp ? Math.round(Math.abs(cp.head)) : null, tail = cp && cp.head < -0.5, raw = c.metarRaw(a), taf = size === 'l' ? c.tafRaw?.(a) : '';
+    return { badge: catBadge(m), body: h('div', { class: `fwd-apb ${size}` },
+      h('div', { class: 'fwd-icao' }, a.icao, size !== 's' && a.name ? h('small', {}, ` ${a.name}`) : null),
+      h('div', { class: `fwd-ap ${size}` }, rose(rwy ? runwayHeading(rwy) : null, m?.wind, ROSE[size] || 76),
+        h('div', { class: 'fwd-mn' }, h('div', { class: 'fwd-rwy' }, big(rwy || '–', 'rw'), mine ? h('span', { class: 'fwd-pk' }, T('elegida', 'chosen')) : null),
           cp ? line(`${tail ? T('Cola', 'Tail') : T('Cara', 'Head')} ${hd} kt`) : null,
           cp ? line(`${T('Través', 'Cross')} ${Math.round(cp.cross)} kt ${cp.side === 'R' ? T('der.', 'R') : T('izq.', 'L')}`) : null,
-          m ? line(`QNH ${fmtPressure(m.qnh_hpa)}`) : null)),
+          m ? line(`QNH ${fmtPressure(m.qnh_hpa)}`) : null,
+          size === 'l' && m?.wind ? line(`${T('Viento', 'Wind')} ${wtxt(m.wind)}`) : null)),
       info?.has ? line(`ATIS ${info.code || ''}`.trim()) : line(m ? (m.src || 'METAR') : T('Sin METAR', 'No METAR')),
-      size === 'w' && c.metarRaw(a) ? h('div', { class: 'fwd-raw' }, c.metarRaw(a)) : null) };
+      size !== 's' && raw ? h('div', { class: 'fwd-raw' }, raw) : null,
+      taf ? h('div', { class: 'fwd-raw' }, taf) : null) };
   }
 
   // ── Detalles propios ──────────────────────────────────────────────────────
@@ -290,8 +324,9 @@ export function widgetsView(c) {
   const seen = new Set();
   let layout = (Array.isArray(c.layout) && c.layout.length ? c.layout : DEFAULT_WIDGETS)
     .filter((x) => x && CAT[x.id] && !seen.has(x.id) && seen.add(x.id))
-    .map((x) => ({ id: x.id, size: CAT[x.id].sizes.includes(x.size) ? x.size : CAT[x.id].sizes[0] }));
-  const save = () => c.onSave(layout.map((x) => ({ id: x.id, size: x.size })));
+    .map((x) => ({ id: x.id, size: CAT[x.id].sizes.includes(x.size) ? x.size : CAT[x.id].sizes[0], hue: HUES.includes(x.hue) ? x.hue : null, fill: x.fill === 'solid' || x.fill === 'soft' ? x.fill : null }));
+  // Se guarda solo lo que el piloto ha cambiado (color y relleno, si no son los del widget).
+  const save = () => c.onSave(layout.map((x) => ({ id: x.id, size: x.size, ...(x.hue ? { hue: x.hue } : {}), ...(x.fill ? { fill: x.fill } : {}) })));
   const grid = h('div', { class: `fwg${c.editing ? ' editing' : ''}` });
   let items = [];
   const openW = (def, id) => (def.app ? c.goApp(def.app) : def.detail ? c.openWidget(id) : c.open(def.tab, def.sub));
@@ -301,18 +336,20 @@ export function widgetsView(c) {
     const ed = c.editing ? h('div', { class: 'fwd-ed' },
       h('button', { type: 'button', 'aria-label': T('Mover antes', 'Move earlier'), disabled: i === 0, onClick: (e) => { e.stopPropagation(); [layout[i - 1], layout[i]] = [layout[i], layout[i - 1]]; save(); } }, '‹'),
       h('button', { type: 'button', 'aria-label': T('Mover después', 'Move later'), disabled: i === layout.length - 1, onClick: (e) => { e.stopPropagation(); [layout[i + 1], layout[i]] = [layout[i], layout[i + 1]]; save(); } }, '›'),
-      def.sizes.length > 1 ? h('button', { type: 'button', class: 'sz', 'aria-label': T('Cambiar tamaño', 'Change size'), onClick: (e) => { e.stopPropagation(); const s = def.sizes; it.size = s[(s.indexOf(it.size) + 1) % s.length]; save(); } }, SIZE_TXT[it.size]) : null,
+      def.sizes.length > 1 ? h('button', { type: 'button', class: 'sz', 'aria-label': T('Cambiar tamaño', 'Change size'), title: T('Tamaño', 'Size'), onClick: (e) => { e.stopPropagation(); const sz = def.sizes; it.size = sz[(sz.indexOf(it.size) + 1) % sz.length]; save(); } }, SIZE_TXT[it.size]) : null,
+      r.lock ? null : h('button', { type: 'button', class: 'hu', 'aria-label': T('Cambiar color', 'Change colour'), title: T('Color', 'Colour'), onClick: (e) => { e.stopPropagation(); it.hue = HUES[(HUES.indexOf(it.hue) + 1) % HUES.length]; save(); } }, h('i', { style: { background: it.hue || def.hue } })),
+      r.lock ? null : h('button', { type: 'button', class: 'fi', 'aria-label': T('Relleno: color entero o suave', 'Fill: solid or soft'), title: T('Relleno', 'Fill'), onClick: (e) => { e.stopPropagation(); const cur = it.fill || def.fill || 'soft'; const nx = cur === 'solid' ? 'soft' : 'solid'; it.fill = nx === (def.fill || 'soft') ? null : nx; save(); } }, h('i', { class: (it.fill || def.fill || 'soft') === 'solid' ? 'on' : '' })),
       h('button', { type: 'button', class: 'rm', 'aria-label': T('Quitar', 'Remove'), onClick: (e) => { e.stopPropagation(); layout.splice(i, 1); save(); } }, icon('close', 16))) : null;
     let held = false;
     const go = () => { if (held) { held = false; return; } if (!c.editing) openW(def, it.id); };
-    const el = card(def, it.id, it.size, r, go, ed);
+    const el = card(def, it.id, it.size, r, go, ed, it);
     if (!c.editing) {
-      // Dejar pulsado un widget 2 s entra en el modo editar.
+      // Dejar pulsado un widget un segundo entra en el modo editar (como en el iPhone).
       el.addEventListener('pointerdown', (e) => {
         if (e.button > 0) return;
         const x0 = e.clientX, y0 = e.clientY;
         el.classList.add('press');
-        const tm = setTimeout(() => { held = true; stop(); navigator.vibrate?.(30); c.onEdit(true); }, 2000);
+        const tm = setTimeout(() => { held = true; stop(); navigator.vibrate?.(30); c.onEdit(true); }, 1000);
         const mv = (ev) => { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 12) stop(); };
         function stop() { clearTimeout(tm); el.classList.remove('press'); el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', stop); el.removeEventListener('pointercancel', stop); el.removeEventListener('pointerleave', stop); }
         el.addEventListener('pointermove', mv); el.addEventListener('pointerup', stop); el.addEventListener('pointercancel', stop); el.addEventListener('pointerleave', stop);
@@ -336,8 +373,10 @@ export function widgetsView(c) {
     }
     return { el, update: r.update };
   }
-  function card(def, id, size, r, onTap, extra) {
-    return h('article', { class: `fwd ${size}${r.tone ? ` ${r.tone}` : ''}`, 'data-id': id, style: `--hue:${r.hue || def.hue || 'var(--accent)'}`, onClick: onTap },
+  function card(def, id, size, r, onTap, extra, it = {}) {
+    // Color: el del estado manda si lo hay (briefing firmado o no); si no, el que elija el piloto o el del widget.
+    const hue = r.lock ? r.hue : it.hue || r.hue || def.hue || 'var(--accent)', fill = r.lock ? 'solid' : it.fill || def.fill || 'soft';
+    return h('article', { class: `fwd ${size} ${fill}${r.warn ? ' warn' : ''}`, 'data-id': id, style: `--hue:${hue}`, onClick: onTap },
       h('div', { class: 'fwd-h' }, h('span', { class: 'fwd-ic', 'aria-hidden': 'true' }, icon(def.ic || 'info', 15)), h('button', { type: 'button', class: 'fwd-t', onClick: (e) => { e.stopPropagation(); onTap(); } }, def.t), r.badge || null), r.body, extra || null);
   }
   function paint() { clear(grid); items = layout.map(build); items.forEach((x) => grid.append(x.el)); }

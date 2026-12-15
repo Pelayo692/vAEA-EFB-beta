@@ -97,6 +97,9 @@ export function mount(root, ctx) {
       temp: a.temp ?? base.temp, dew: a.dew ?? base.dew, src: `ATIS ${info.code || ''}${a.time ? ` ${a.time}` : ''}`.replace(/\s+/g, ' ').trim(), metarSrc: m?.time ? `METAR ${m.time}` : '' };
   };
   const rwyInfo = (ap) => atisRunwayInfo(live?.net?.[ap.icao], ap.role === 'dep' ? 'dep' : 'arr');
+  /** Pista con la que se trabaja: la que elige el piloto manda; si no ha elegido, la del ATIS y luego la del plan. */
+  const pickOf = (ap) => getPick(store.get().flight, ap.icao);
+  const rwyOf = (ap) => pickOf(ap) || rwyInfo(ap)?.list?.[0] || ap.a?.rwy || '';
   const windTxt = (m) => (m?.wind ? `${m.wind.vrb ? 'VRB' : String(m.wind.dir).padStart(3, '0')}/${String(m.wind.spd).padStart(2, '0')}${m.wind.gust ? `G${m.wind.gust}` : ''} kt` : '–');
   const visTxt = (m) => (m.vis_m === null ? '–' : m.vis_m >= 9999 ? '≥ 10 km' : m.vis_m >= 5000 ? `${fmtNum(m.vis_m / 1000, 1)} km` : `${fmtNum(m.vis_m)} m`);
   const ago = (ms) => { const m = Math.round((Date.now() - ms) / 60000); const en = lang === 'en'; return m < 1 ? 'ahora' : m < 90 ? (en ? `${m} min ago` : `hace ${m} min`) : (en ? `${Math.floor(m / 60)} h ago` : `hace ${Math.floor(m / 60)} h`); };
@@ -128,7 +131,8 @@ export function mount(root, ctx) {
 
   /** Pistas de un aeropuerto: las activas según el ATIS (si hay) y la planificada. */
   function rwyBlock(ap, { big = false } = {}) {
-    const info = rwyInfo(ap), plan = ap.a?.rwy || '', m = wxCard(ap);
+    const info = rwyInfo(ap), plan = ap.a?.rwy || '', m = wxCard(ap), pk = pickOf(ap);
+    const pickNote = pk ? h('small', { class: 'ok-t' }, `Has elegido la ${pk}: es la que se usa en la EFB.`) : null;
     const kindTxt = info?.kind === 'dep' ? 'Pistas de salida' : info?.kind === 'arr' ? 'Pistas de llegada' : 'Pistas en uso';
     const chip = (r, on) => h('span', { class: `fl-rwy${on ? ' on' : ''}${plan && sameRwy(plan, r) ? ' plan' : ''}` }, r);
     if (info?.has) {
@@ -136,13 +140,13 @@ export function mount(root, ctx) {
       return h('div', { class: 'fl-rwys' },
         h('div', { class: 'fl-rwys-h' }, h('small', {}, kindTxt), h('span', { class: 'fl-atis' }, `ATIS ${info.atisKind === 'dep' ? 'salida' : info.atisKind === 'arr' ? 'llegada' : ''} ${info.code || ''}`.replace(/\s+/g, ' ').trim(), info.freq ? h('em', {}, info.freq) : null)),
         h('div', { class: 'fl-rwy-row' }, ...info.list.map((r) => chip(r, true))),
-        differs ? h('small', { class: 'warn-t' }, `Tu plan usa la ${plan}: no coincide con el ATIS.`) : (plan ? h('small', { class: 'ok-t' }, `Coincide con tu plan (${plan}).`) : null),
-        big ? null : compsEl(comps(m, info.list[0]), ap, m));
+        pickNote || (differs ? h('small', { class: 'warn-t' }, `Tu plan usa la ${plan}: no coincide con el ATIS.`) : (plan ? h('small', { class: 'ok-t' }, `Coincide con tu plan (${plan}).`) : null)),
+        big ? null : compsEl(comps(m, pk || info.list[0]), ap, m));
     }
-    if (plan) {
+    if (pk || plan) {
       return h('div', { class: 'fl-rwys' },
-        h('div', { class: 'fl-rwys-h' }, h('small', {}, 'Pista planificada'), h('span', { class: 'fl-atis off' }, live?.netOk === false ? 'VATSIM sin datos' : 'Sin ATIS conectado')),
-        h('div', { class: 'fl-rwy-row' }, chip(plan, false)), big ? null : compsEl(comps(m, plan), ap, m));
+        h('div', { class: 'fl-rwys-h' }, h('small', {}, pk ? 'Pista elegida' : 'Pista planificada'), h('span', { class: 'fl-atis off' }, live?.netOk === false ? 'VATSIM sin datos' : 'Sin ATIS conectado')),
+        h('div', { class: 'fl-rwy-row' }, chip(pk || plan, !!pk)), pk && plan && !sameRwy(pk, plan) ? h('small', { class: 'muted' }, `El plan traía la ${plan}.`) : null, big ? null : compsEl(comps(m, pk || plan), ap, m));
     }
     return h('div', { class: 'fl-rwys' }, h('div', { class: 'fl-rwys-h' }, h('small', {}, 'Pistas'), h('span', { class: 'fl-atis off' }, live?.netOk === false ? 'VATSIM sin datos' : 'Sin ATIS conectado')), h('small', { class: 'muted' }, 'El plan no indica pista.'));
   }
@@ -304,7 +308,7 @@ export function mount(root, ctx) {
 
   /** Perfil: el vuelo de lado, con el deslizador antes de salir y la posición y el combustible reales en vuelo. */
   function tabPerfil(flight) {
-    refs.pv = perfilTab({ flight, route, telemetry, live, aps: airportsOf(flight), wxCard, rwyInfo, tailOf, offMs: flightTimes(),
+    refs.pv = perfilTab({ flight, route, telemetry, live, aps: airportsOf(flight), wxCard, rwyInfo, rwyOf, tailOf, offMs: flightTimes(),
       progress: (d) => (route?.pts?.length > 1 ? progress(route, d.lat, d.lon) : null),
       metarRaw: (ap) => live?.metars?.[ap.icao] || ap.a?.metar || '' });
     return refs.pv.el;
@@ -1062,7 +1066,7 @@ export function mount(root, ctx) {
     // Solo si el plan no trae el de un aeródromo se usa el actual.
     const wxRows = [], rawLines = [], tafLines = [], noPlanWx = [];
     for (const ap of airportsOf(flight)) {
-      const info = rwyInfo(ap), rwy = getPick(flight, ap.icao) || info?.list?.[0] || ap.a?.rwy || '', planRaw = ap.a?.metar || '', raw = planRaw || live?.metars?.[ap.icao] || '';
+      const rwy = rwyOf(ap), planRaw = ap.a?.metar || '', raw = planRaw || live?.metars?.[ap.icao] || '';
       if (!planRaw && raw) noPlanWx.push(ap.icao);
       const m = raw ? parseMetar(raw) : null;
       if (!m) { wxRows.push(row(h('b', {}, ap.icao), '–', '–', '–', '–', '–', '–', '–', '–')); continue; }
@@ -1348,7 +1352,7 @@ export function mount(root, ctx) {
     if (!flight.ofp) view.append(sbStatus());
     const Tw = (es, en) => (lang === 'en' ? en : es);
     const ctx = {
-      flight, route, telemetry, get live() { return live; }, aps: airportsOf(flight), wxCard, rwyInfo, comps, getSign, tailOf, state: wState, phase: phaseInfo,
+      flight, route, telemetry, get live() { return live; }, aps: airportsOf(flight), wxCard, rwyInfo, rwyOf, pickOf, comps, getSign, tailOf, state: wState, phase: phaseInfo,
       metarRaw: (ap) => live?.metars?.[ap.icao] || ap.a?.metar || '', tafRaw: (ap) => live?.tafs?.[ap.icao] || ap.a?.taf || '',
       atcPanel: () => atcPanel(flight),
       open: (tab, sub) => { wDetail = tab; if (sub) planSub = sub; render(); window.scrollTo?.({ top: 0 }); },
