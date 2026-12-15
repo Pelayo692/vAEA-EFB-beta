@@ -77,7 +77,7 @@ function catalog(c) {
         upd();
         return { tone: 'blue', body: h('div', {}, lab, v, s1, s2), update: upd };
       } },
-    perfil: { t: T('Perfil del vuelo', 'Flight profile'), d: T('Visto de lado y con tu avión', 'The flight from the side, with your aircraft'), sizes: ['w', 'l'], tab: 'perfil',
+    perfil: { t: T('Perfil del vuelo', 'Flight profile'), d: T('Perfil vertical y posición del avión', 'The flight from the side, with your aircraft'), sizes: ['w', 'l'], tab: 'perfil',
       render(size) {
         if (pts.length < 3 || !total) return { body: line(T('El plan no trae altitudes por punto.', 'The plan has no altitudes per point.')) };
         const W = 460, H = size === 'l' ? 300 : 110, X0 = 6, X1 = W - 6, YG = H - 16, YT = 10, top = Math.max(10000, ...pts.map((p) => p.altFt));
