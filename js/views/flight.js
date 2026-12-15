@@ -18,11 +18,13 @@ import { inSim } from '../device.js';
 import { ofpTab } from '../ofpview.js';
 import { xwLimit, xwState, tailState, phaseOf, condFromWx, windFlags } from '../windlimits.js';
 import { perfilTab } from './flight-perfil.js';
+import { widgetsView, widgetDetail } from './flight-widgets.js';
 
 const PLANE = 'M12 2c.8 0 1.5.7 1.5 1.5V9l8 4.5v2l-8-2V18l2 1.5V21l-3.5-1L8.5 21v-1.5l2-1.5v-4.5l-8 2v-2l8-4.5V3.5C10.5 2.7 11.2 2 12 2z';
 
 export function openBriefing() { tabSel = 'briefing'; }
 let tabSel = 'resumen'; // la pestaña elegida se recuerda mientras la EFB está abierta
+let wDetail = null, wEditing = false; // vista de widgets: detalle abierto y modo editar
 
 export function mount(root, ctx) {
   const { store, telemetry, session } = ctx;
@@ -987,6 +989,7 @@ export function mount(root, ctx) {
   // ── Briefing ───────────────────────────────────────────────────────────────
   // ── Briefing: el repaso antes de salir ─────────────────────────────────────
   const goTab = (id, sub) => {
+    if (wDetail && store.get().settings.flightView !== 'classic') { wDetail = id; if (sub) planSub = sub; render(); window.scrollTo?.({ top: 0 }); return; }
     tabSel = id; if (sub) planSub = sub;
     view.querySelectorAll('.fl-tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.id === id)));
     paintTab(); window.scrollTo?.({ top: 0, behavior: 'smooth' });
@@ -1231,6 +1234,7 @@ export function mount(root, ctx) {
     const ph = phaseInfo();
     if (refs.phasePill) { refs.phasePill.textContent = ph.label; refs.phasePill.dataset.k = ph.key; }
     if (refs.nowPill) { refs.nowPill.textContent = ph.label; refs.nowPill.dataset.k = ph.key; }
+    if (refs.widgets) refs.widgets.update();
     if (refs.stats) {
       if (d && telemetry.status !== 'off') { clear(refs.stats); refs.stats.append(statsLive(d, p)); }
       else if (refs.statsPlannedFn) { clear(refs.stats); refs.stats.append(refs.statsPlannedFn()); }
@@ -1285,6 +1289,7 @@ export function mount(root, ctx) {
     const res = await loadFlightLive(ids, force);
     if (!alive || key !== airportsOf(store.get().flight || flight).map((a) => a.icao).join(',')) return;
     live = res;
+    if (refs.widgets) { refs.widgets.repaint(); return; }
     // Solo se repinta lo que depende de estos datos; no hace falta si el piloto está en una pestaña que no los usa.
     if (['resumen', 'perfil', 'pistas', 'tiempo', 'briefing'].includes(tabSel)) paintTab();
   }
@@ -1311,6 +1316,10 @@ export function mount(root, ctx) {
     const nb = newerBanner();
     if (nb) view.append(nb);
     if (!demo && flight.ofp?.times?.generatedMs && Date.now() - flight.ofp.times.generatedMs > 6 * 3600_000) view.append(note('Este plan se generó hace más de 6 horas. Revisa que sigue siendo válido (viento, combustible, NOTAM).', 'warn'));
+    const foot = () => h('div', { class: 'row between fl-foot' }, h('span', { class: 'muted' }, pilot ? `${pilot.name}${pilot.rank ? ` · ${pilot.rank}` : ''}` : ''),
+      h('div', { class: 'row' }, store.get().settings.flightView === 'classic' ? h('button', { class: 'btn ghost small', type: 'button', onClick: () => { wDetail = null; store.setSettings({ flightView: 'widgets' }); } }, lang === 'en' ? 'Widget view' : 'Vista de widgets') : null,
+        h('button', { class: 'btn ghost small', type: 'button', title: 'Quita este vuelo de la EFB. La reserva sigue en vAMSYS.', onClick: () => { session.dismissFlight(); toast('Vuelo quitado de la EFB. La reserva sigue en vAMSYS.'); } }, 'Quitar vuelo')));
+    if (store.get().settings.flightView !== 'classic') { renderWidgets(flight); view.append(foot()); loadLive(); return; }
     view.append(strip(flight));
     if (!flight.ofp) view.append(sbStatus());
 
@@ -1319,11 +1328,45 @@ export function mount(root, ctx) {
         tabSel = id; [...nav.children].forEach((b) => b.setAttribute('aria-selected', String(b.dataset.id === id))); paintTab();
       } }, label)));
     refs.body = h('div', { class: 'fl-body' });
-    view.append(nav, refs.body,
-      h('div', { class: 'row between fl-foot' }, h('span', { class: 'muted' }, pilot ? `${pilot.name}${pilot.rank ? ` · ${pilot.rank}` : ''}` : ''),
-        h('button', { class: 'btn ghost small', type: 'button', title: 'Quita este vuelo de la EFB. La reserva sigue en vAMSYS.', onClick: () => { session.dismissFlight(); toast('Vuelo quitado de la EFB. La reserva sigue en vAMSYS.'); } }, 'Quitar vuelo')));
+    view.append(nav, refs.body, foot());
     paintTab();
     loadLive();
+  }
+
+  /** Estado del vuelo para los widgets: en el aire, en destino, llegada prevista… */
+  const wState = () => {
+    const d = telemetry.data, on = d && telemetry.status === 'live';
+    const p = on && route?.pts?.length > 1 ? progress(route, d.lat, d.lon) : null;
+    const arrived = !!telemetry._onAt, air = !!on && telemetry._offAt !== null && !arrived;
+    const gs = d?.gsKt || 0, eta = air && p && gs > 40 ? Date.now() + (p.dtg / gs) * 3600_000 : null;
+    const planned = store.get().flight?.ofp?.times?.estOn || null;
+    return { d, p, air, arrived, onAt: telemetry._onAt || null, eta, diff: eta && planned ? Math.round((eta - planned) / 60000) : null };
+  };
+  function renderWidgets(flight) {
+    if (!flight.ofp) view.append(sbStatus());
+    const Tw = (es, en) => (lang === 'en' ? en : es);
+    const ctx = {
+      flight, route, telemetry, get live() { return live; }, aps: airportsOf(flight), wxCard, rwyInfo, comps, getSign, tailOf, state: wState, phase: phaseInfo,
+      metarRaw: (ap) => live?.metars?.[ap.icao] || ap.a?.metar || '', tafRaw: (ap) => live?.tafs?.[ap.icao] || ap.a?.taf || '',
+      atcPanel: () => atcPanel(flight),
+      open: (tab, sub) => { wDetail = tab; if (sub) planSub = sub; render(); window.scrollTo?.({ top: 0 }); },
+      openWidget: (id) => { wDetail = `w:${id}`; render(); window.scrollTo?.({ top: 0 }); },
+      goApp: (id) => { location.hash = `#/${id}`; },
+      layout: store.get().settings.flightWidgets, editing: wEditing,
+      onEdit: (v) => { wEditing = v; render(); },
+      onSave: (list) => store.setSettings({ flightWidgets: list }),
+      onClassic: () => { wEditing = false; wDetail = null; store.setSettings({ flightView: 'classic' }); },
+    };
+    if (wDetail) {
+      const custom = wDetail.startsWith('w:') ? widgetDetail(wDetail.slice(2), ctx) : null;
+      const title = custom ? custom.title : (TABS.find(([id]) => id === wDetail)?.[1] || '');
+      view.append(h('div', { class: 'fwh fwh-d' }, h('button', { class: 'btn ghost small', type: 'button', onClick: () => { wDetail = null; render(); } }, `← ${Tw('Mi vuelo', 'My flight')}`), h('h1', {}, title)));
+      if (custom) { view.append(custom.el); updateLive(); return; }
+      tabSel = wDetail; refs.body = h('div', { class: 'fl-body' }); view.append(refs.body); paintTab(); return;
+    }
+    refs.widgets = widgetsView(ctx);
+    view.append(refs.widgets.el);
+    updateLive();
   }
 
   render();
