@@ -2624,13 +2624,11 @@ button.lb-row:hover { background: color-mix(in srgb, var(--accent) 7%, transpare
 }
 
 /* Widgets: pulsación larga para editar y vista previa al añadir (v1.0.240) */
-.fwg:not(.editing) .fwd { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; transition: transform .2s; }
-.fwg:not(.editing) .fwd.press { transform: scale(.95); transition: transform 2s linear; }
+.fwg:not(.editing) .fwd { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .fwh-d { margin-bottom: 0; }
 .fwt-p .fwd { cursor: pointer; }
 .fwt-p .fwd > :not(.fwt-add) { opacity: .82; }
 .fwt-add { position: absolute; top: 10px; right: 10px; z-index: 2; width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--accent); color: #fff; display: grid; place-items: center; cursor: pointer; box-shadow: 0 4px 12px rgba(0, 0, 0, .3); }
-@media (prefers-reduced-motion: reduce) { .fwg:not(.editing) .fwd.press { transition: none; } }
 
 /* Widgets: tamaños, color y relleno a elegir, tambaleo al editar (v1.0.243) */
 .fwd.t { grid-row: span 2; }
@@ -2647,7 +2645,7 @@ button.lb-row:hover { background: color-mix(in srgb, var(--accent) 7%, transpare
 .fwd-sign { color: color-mix(in srgb, var(--hue), #000 40%); }
 .fwd.warn:not(.solid) { border: 2px solid #e8a100; }
 /* pulsación: se nota el toque, sin encoger */
-.fwg:not(.editing) .fwd.press { transform: none; transition: box-shadow .15s, filter .15s; filter: brightness(1.1) saturate(1.1); box-shadow: 0 0 0 3px color-mix(in srgb, var(--hue) 65%, transparent); }
+.fwg:not(.editing) .fwd.press { transform: none !important; transition: box-shadow .15s, filter .15s; filter: brightness(1.1) saturate(1.1); box-shadow: 0 0 0 3px color-mix(in srgb, var(--hue) 65%, transparent); }
 /* editar: tambaleo como en el iPhone */
 @keyframes fwjig { 0% { transform: rotate(-1deg); } 50% { transform: rotate(1.1deg); } 100% { transform: rotate(-1deg); } }
 .fwg.editing .fwd { animation: fwjig .3s ease-in-out infinite; transform-origin: 50% 50%; }
@@ -2655,8 +2653,7 @@ button.lb-row:hover { background: color-mix(in srgb, var(--accent) 7%, transpare
 .fwg.editing .fwd:nth-child(3n) { animation-duration: .28s; animation-delay: -.08s; }
 .fwg.editing .fwd.l, .fwg.editing .fwd.w, .fwg.editing .fwd.t { animation-name: fwjig2; }
 @keyframes fwjig2 { 0% { transform: rotate(-.45deg); } 50% { transform: rotate(.5deg); } 100% { transform: rotate(-.45deg); } }
-.fwg.editing .fwd.drag, .fwg.editing .fwd:hover { animation-play-state: paused; }
-@media (prefers-reduced-motion: reduce) { .fwg.editing .fwd { animation: none; } }
+.fwg.editing .fwd.drag { animation-play-state: paused; }
 .fwd-ed { left: 8px; right: 8px; justify-content: flex-end; flex-wrap: wrap; }
 .fwd-ed button { background: var(--surface); color: var(--text); }
 .fwd.solid .fwd-ed button { background: rgba(0, 0, 0, .35); border-color: rgba(255, 255, 255, .3); color: #fff; }
@@ -2713,3 +2710,5 @@ button.lb-row:hover { background: color-mix(in srgb, var(--accent) 7%, transpare
 .fwv-t, .fwv-h { position: absolute; left: 0; font-style: normal; font-size: 11px; font-weight: 700; color: var(--muted); }
 .fwv-t { top: 0; } .fwv-h { bottom: 0; }
 @media (max-width: 760px) { .fwd-hr.w { grid-template-columns: 1fr; gap: 8px; } }
+/* En el simulador las animaciones van a una sola vuelta para no gastar FPS; el tambaleo de editar es la excepción (solo dura mientras editas). */
+.in-sim .fwg.editing .fwd { animation-iteration-count: infinite !important; }
