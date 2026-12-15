@@ -28,6 +28,7 @@ let tabSel = 'resumen'; // la pestaña elegida se recuerda mientras la EFB está
 let wDetail = null, wEditing = false; // vista de widgets: detalle abierto y modo editar
 
 export function mount(root, ctx) {
+  wDetail = null; wEditing = false; // al entrar en Flight siempre se ve la cuadrícula de widgets
   const { store, telemetry, session } = ctx;
   const view = h('div', { class: 'view stack' });
   root.append(view);
@@ -1376,10 +1377,13 @@ export function mount(root, ctx) {
     e.preventDefault(); wDetail = null; wEditing = false; render(); window.scrollTo?.({ top: 0 });
   };
   window.addEventListener('efb:home', onHome);
+  // Lo mismo escuchando el toque directamente, por si el navegador aún tiene en caché un app.js antiguo sin el aviso.
+  const onHomeClick = (e) => { if (e.target.closest?.('.home-btn')) onHome(e); };
+  document.addEventListener('click', onHomeClick, true);
   render();
   const offStore = store.subscribe((_s, keys) => { if (keys.includes('flight') || keys.includes('bookings') || keys.includes('settings') || keys.includes('sb')) render(); });
   const offTel = telemetry.subscribe(() => updateLive());
   const tick = setInterval(() => { if (!document.hidden && store.get().flight) updateLive(); }, 30_000);
   const liveTimer = setInterval(() => { if (!document.hidden) loadLive(true); }, 90_000);
-  return () => { alive = false; window.removeEventListener('efb:home', onHome); offStore(); offTel(); clearInterval(tick); clearInterval(liveTimer); };
+  return () => { alive = false; window.removeEventListener('efb:home', onHome); document.removeEventListener('click', onHomeClick, true); offStore(); offTel(); clearInterval(tick); clearInterval(liveTimer); };
 }
