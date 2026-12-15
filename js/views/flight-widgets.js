@@ -8,6 +8,7 @@ import { runwayHeading } from '../calc.js';
 import { CATEGORY_LABEL } from '../metar.js';
 import { classifyNotam, activeNotams, brief } from '../notams.js';
 import { lang } from '../i18n.js';
+import { callDeice } from '../deice.js';
 import { shownName } from '../streamer.js';
 
 const T = (es, en) => (lang === 'en' ? en : es);
@@ -230,7 +231,7 @@ function catalog(c) {
         return { body: h('div', { class: 'fwp-b' }, chart, line(`${T('Media', 'Average')}: ${avgTxt}`),
           size === 'l' ? h('div', { class: 'fwd-chips' }, h('span', {}, h('small', {}, T('Más cola', 'Most tail')), h('b', {}, `${fmtNum(Math.round(Math.max(0, mxT)))} kt`)), h('span', {}, h('small', {}, T('Más cara', 'Most head')), h('b', {}, `${fmtNum(Math.round(Math.max(0, -mnT)))} kt`))) : null) };
       } },
-    deice: { ic: 'snow', hue: '#1f8fd6', fill: 'solid', t: 'De-icing', d: T('Hielo en la salida y camión del Zibo para de-icing y anti-icing', 'Departure icing and the Zibo de-icing and anti-icing truck'), sizes: ['s', 'w'], app: 'zibo',
+    deice: { ic: 'snow', hue: '#1f8fd6', fill: 'solid', t: 'De-icing', d: T('Hielo en la salida y camión del Zibo para de-icing y anti-icing', 'Departure icing and the Zibo de-icing and anti-icing truck'), sizes: ['s', 'w'], detail: () => deiceDetail(),
       render(size) {
         // Condiciones de hielo en tierra: 10 °C o menos con humedad visible (niebla, precipitación o visibilidad de 1600 m o menos).
         const a = ap('dep'), m = a ? c.wxCard(a) : null;
@@ -240,7 +241,7 @@ function catalog(c) {
         const why = !m || !isNum(m.temp) ? T('Falta la temperatura de salida.', 'Departure temperature unknown.')
           : `${a.icao} ${m.temp} °C${(m.wx || []).length ? ` · ${(m.wx || []).join(' ')}` : ''}${isNum(m.vis_m) && m.vis_m < 9999 ? ` · ${fmtNum(m.vis_m)} m` : ''}`;
         return { badge: icing ? h('span', { class: 'fwd-icing' }, 'ICING') : null, body: h('div', { class: `fwd-ice${icing ? ' on' : ''}` }, h('span', { class: 'fwd-flake', 'aria-hidden': 'true' }, icon('snow', 150)), big(head), line(why),
-          size === 'w' ? line(icing ? T('Toca para pedir el de-icing antes de rodar. ENG A/I en rodaje y despegue.', 'Tap to request de-icing before taxi. ENG A/I for taxi and takeoff.') : T('Toca para pedir el de-icing en Zibo › Ground.', 'Tap to request the de-icing truck in Zibo › Ground.')) : null) };
+          size === 'w' ? line(icing ? T('Pide el de-icing antes de rodar. ENG A/I en rodaje y despegue.', 'Request de-icing before taxi. ENG A/I for taxi and takeoff.') : T('Toca para ver el detalle y pedir el de-icing.', 'Tap for details and to request de-icing.')) : null) };
       } },
     performance: { ic: 'calc', hue: '#4a63d8', t: 'Performance', d: T('Abre el cálculo de despegue', 'Opens the takeoff calculation'), sizes: ['s', 'w'], app: 'calculos',
       render(size) {
@@ -271,6 +272,82 @@ function catalog(c) {
       taf ? h('div', { class: 'fwd-raw' }, taf) : null) };
   }
 
+  // ── De-icing: condiciones de hielo en tierra (10 °C o menos con humedad visible) y en ruta ─────────────
+  function iceOf(a) {
+    const m = a ? c.wxCard(a) : null, has = !!m && isNum(m.temp);
+    const wxs = (m?.wx || []).map(String), precip = wxs.filter((x) => /(RA|SN|DZ|PL|GR|GS|SG|IC|UP)/.test(x)), fog = wxs.filter((x) => /(FG|BR)/.test(x));
+    const lowVis = isNum(m?.vis_m) && m.vis_m <= 1600, wet = precip.length > 0 || fog.length > 0 || lowVis, cold = has && m.temp <= 10;
+    const snow = wxs.some((x) => /(SN|SG|PL|IC|GS|GR|FZ)/.test(x));
+    return { a, m, has, cold, wet, snow, icing: cold && wet, precip, fog, lowVis };
+  }
+  function deiceDetail() {
+    const dep = ap('dep'), D = iceOf(dep);
+    const state = !D.has ? 'unk' : D.icing ? 'ice' : D.cold ? 'cold' : 'ok';
+    const HEAD = { unk: T('No sé si hay hielo', 'Icing unknown'), ice: D.snow ? T('Nieve y hielo en la salida', 'Snow and ice at departure') : T('Condiciones de hielo en la salida', 'Icing conditions at departure'), cold: T('Hace frío, pero está seco', 'Cold but dry'), ok: T('Sin hielo en la salida', 'No icing at departure') };
+    const SUB = { unk: T('Falta el METAR de salida. Mira las alas antes de rodar.', 'No departure METAR. Look at the wings before taxi.'), ice: T('Pide el de-icing antes de rodar y lleva ENG A/I en rodaje y despegue.', 'Request de-icing before taxi and use ENG A/I for taxi and takeoff.'), cold: T('Si ves nieve o escarcha en las alas, pide el de-icing igualmente.', 'If you see snow or frost on the wings, request de-icing anyway.'), ok: T('No hace falta de-icing ni anti-hielo para salir.', 'No de-icing or anti-ice needed to depart.') };
+    // Avión visto desde arriba, con las alas heladas si hay hielo.
+    const flakes = Array.from({ length: 22 }, (_, i) => svg('text', { x: (i * 53) % 700 + 10, y: (i * 37) % 260 + 10, class: `dx-fl f${i % 3}`, style: `animation-delay:-${(i * 0.7) % 6}s` }, '❄'));
+    const frost = (d) => svg('path', { d, class: 'dx-frost' });
+    const W1 = 'M330 120 L120 205 L112 222 L330 172 Z', W2 = 'M370 120 L580 205 L588 222 L370 172 Z', S1 = 'M332 232 L268 258 L266 270 L332 258 Z', S2 = 'M368 232 L432 258 L434 270 L368 258 Z';
+    const plane = svg('svg', { viewBox: '0 0 700 280', class: 'dx-plane', role: 'img', 'aria-label': HEAD[state] },
+      svg('defs', {}, svg('pattern', { id: 'dxp', width: 14, height: 14, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(35)' }, svg('rect', { width: 14, height: 14, fill: 'rgba(225,246,255,.55)' }), svg('path', { d: 'M0 7h14M7 0v14', stroke: '#fff', 'stroke-width': 1.2, opacity: '.7' }))),
+      state === 'ice' || state === 'cold' ? flakes : null,
+      svg('path', { d: W1, class: 'dx-skin' }), svg('path', { d: W2, class: 'dx-skin' }), svg('path', { d: S1, class: 'dx-skin' }), svg('path', { d: S2, class: 'dx-skin' }),
+      svg('path', { d: 'M350 18 C364 18 371 40 371 66 V236 C371 256 362 272 350 278 C338 272 329 256 329 236 V66 C329 40 336 18 350 18 Z', class: 'dx-skin dx-fuse' }),
+      svg('ellipse', { cx: 238, cy: 160, rx: 12, ry: 24, class: 'dx-eng' }), svg('ellipse', { cx: 462, cy: 160, rx: 12, ry: 24, class: 'dx-eng' }),
+      state === 'ice' ? [frost(W1), frost(W2), frost(S1), frost(S2)] : null);
+    const req = h('button', { class: 'btn dx-go', type: 'button', onClick: async () => { req.disabled = true; await callDeice(); req.disabled = false; } }, icon('snow', 20), T('Pedir el de-icing', 'Request de-icing'));
+    const hero = h('section', { class: `dx-hero ${state}` },
+      h('div', { class: 'dx-hl' }, h('span', { class: 'dx-tag' }, state === 'ice' ? 'ICING' : state === 'unk' ? '—' : state === 'cold' ? T('FRÍO', 'COLD') : T('SECO', 'DRY')),
+        h('h2', {}, HEAD[state]), h('p', {}, SUB[state]), req,
+        h('small', {}, T('El camión del Zibo hace de-icing y anti-icing. Vuelve a pulsar para retirarlo.', 'The Zibo truck does de-icing and anti-icing. Press again to send it away.'))),
+      plane);
+    // Las dos condiciones, una a una
+    const chk = (ok, title, val) => h('div', { class: `dx-ck ${ok === null ? 'unk' : ok ? 'yes' : 'no'}` }, h('i', {}, ok === null ? '?' : ok ? '✓' : '✕'), h('div', {}, h('b', {}, title), h('span', {}, val)));
+    const moist = [...D.precip, ...D.fog].join(' ') || (D.lowVis ? `${fmtNum(D.m.vis_m)} m` : T('nada', 'none'));
+    const checks = h('section', { class: 'dx-cks' },
+      h('h3', {}, T(`Hielo en ${dep?.icao || 'la salida'}: hacen falta las dos cosas`, `Icing at ${dep?.icao || 'departure'}: both are needed`)),
+      h('div', { class: 'dx-ckg' },
+        chk(D.has ? D.cold : null, T('Temperatura de 10 °C o menos', 'Temperature 10 °C or below'), D.has ? `${D.m.temp} °C` : T('sin METAR', 'no METAR')),
+        h('span', { class: 'dx-plus' }, '+'),
+        chk(D.m ? D.wet : null, T('Humedad visible', 'Visible moisture'), D.m ? `${moist}${isNum(D.m.vis_m) && D.m.vis_m < 9999 && !D.lowVis ? ` · ${fmtNum(D.m.vis_m)} m` : ''}` : T('sin METAR', 'no METAR')),
+        h('span', { class: 'dx-plus' }, '='),
+        h('div', { class: `dx-res ${state}` }, h('b', {}, state === 'ice' ? T('Hielo', 'Icing') : state === 'unk' ? '?' : T('Sin hielo', 'No icing')))),
+      c.metarRaw(dep) ? h('div', { class: 'fwd-raw dx-raw' }, c.metarRaw(dep)) : null);
+    // Paso a paso
+    const steps = [
+      ['#ff8a2a', 'De-icing', T('Líquido caliente que quita nieve, hielo y escarcha: alas, cola y fuselaje.', 'Hot fluid that clears snow, ice and frost from wings, tail and fuselage.')],
+      ['#21c07a', 'Anti-icing', T('Una capa de líquido espeso que evita que se vuelva a formar mientras esperas.', 'A thick fluid layer that stops it forming again while you wait.')],
+      ['#3fc7ff', 'Holdover time', T('El anti-icing protege un tiempo limitado: rueda y despega dentro de ese margen.', 'Anti-icing protects for a limited time: taxi and take off before it runs out.')],
+      ['#9b8cff', 'ENG A/I', T('Anti-hielo de motores en ON para rodar y despegar con estas condiciones.', 'Engine anti-ice ON for taxi and takeoff in these conditions.')],
+    ];
+    const flow = h('section', { class: 'dx-flow' }, h('h3', {}, T('Cómo funciona', 'How it works')),
+      h('ol', {}, ...steps.map(([col, t1, d1], i) => h('li', { style: `--c:${col}` }, h('i', {}, String(i + 1)), h('b', {}, t1), h('span', {}, d1)))));
+    // Aeropuertos del vuelo
+    const ROLE = { dep: T('Salida', 'Departure'), arr: T('Destino', 'Destination'), alt: T('Alternativo', 'Alternate') };
+    const aps = h('section', { class: 'dx-aps' }, h('h3', {}, T('En tus aeropuertos', 'At your airports')),
+      ...(c.aps || []).map((a) => { const x = iceOf(a), s = !x.has ? 'unk' : x.icing ? 'ice' : x.cold ? 'cold' : 'ok';
+        return h('div', { class: `dx-ap ${s}` }, h('span', { class: 'dx-ic' }, icon(s === 'ice' ? 'snow' : 'cloud', 18)), h('div', {}, h('b', {}, a.icao), h('small', {}, ROLE[a.role] || '')),
+          h('span', { class: 'dx-t' }, x.has ? `${x.m.temp} °C` : '–'), h('span', { class: 'dx-w' }, x.m ? ([...x.precip, ...x.fog].join(' ') || T('seco', 'dry')) : T('sin METAR', 'no METAR')),
+          h('span', { class: `dx-pill ${s}` }, s === 'ice' ? 'ICING' : s === 'unk' ? '?' : 'OK')); }));
+    // En ruta: entre qué niveles la temperatura exterior está entre +10 y −40 °C (con nubes, ENG A/I)
+    const tp = pts.filter((p) => isNum(p.ref?.oat));
+    let route = null;
+    if (tp.length > 2 && total) {
+      const W = 1000, H = 200, top = Math.max(10000, ...pts.map((p) => p.altFt)) * 1.1, X = (nm) => (W * nm) / total, Y = (ft) => H - (H * Math.max(0, ft)) / top;
+      let ln = ''; pts.forEach((p, i) => { ln += `${i ? ' L' : 'M'}${X(p.cum).toFixed(1)} ${Y(p.altFt).toFixed(1)}`; });
+      const segs = []; for (let i = 1; i < tp.length; i++) { const a = tp[i - 1], b = tp[i]; const inb = (p) => p.ref.oat <= 10 && p.ref.oat >= -40; if (inb(a) || inb(b)) segs.push(svg('path', { d: `M${X(a.cum).toFixed(1)} ${Y(a.altFt).toFixed(1)} L${X(b.cum).toFixed(1)} ${Y(b.altFt).toFixed(1)}`, class: 'dx-rb', 'vector-effect': 'non-scaling-stroke' })); }
+      const inBand = tp.filter((p) => p.ref.oat <= 10 && p.ref.oat >= -40 && p.altFt > 0), lo = inBand.length ? Math.min(...inBand.map((p) => p.altFt)) : null, hi = inBand.length ? Math.max(...inBand.map((p) => p.altFt)) : null;
+      const cr = tp.reduce((b, p) => (p.altFt > (b?.altFt ?? -1) ? p : b), null);
+      route = h('section', { class: 'dx-route' }, h('h3', {}, T('En ruta', 'En route')),
+        h('p', {}, inBand.length ? T(`Entre ${lvl(lo)} y ${lvl(hi)} la temperatura exterior va de +10 a −40 °C: si vas en nubes, ENG A/I en ON.`, `Between ${lvl(lo)} and ${lvl(hi)} the outside temperature is +10 to −40 °C: in cloud, ENG A/I ON.`) : T('En ningún tramo la temperatura está entre +10 y −40 °C.', 'No part of the route is between +10 and −40 °C.'),
+          cr && cr.ref.oat < -40 ? ` ${T(`En crucero (${cr.ref.oat} °C) no hace falta.`, `Not needed at cruise (${cr.ref.oat} °C).`)}` : ''),
+        h('div', { class: 'dx-rc' }, svg('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', class: 'fwp-svg' }, svg('path', { d: ln, class: 'dx-rl', 'vector-effect': 'non-scaling-stroke' }), ...segs),
+          h('em', { class: 'a' }, flight.dep.icao || ''), h('em', { class: 'b' }, flight.arr.icao || '')),
+        h('div', { class: 'dx-leg' }, h('span', {}, h('s', { class: 'b' }), T('posible hielo si hay nubes', 'possible icing in cloud')), h('span', {}, h('s', {}), T('demasiado frío o caliente para hielo', 'too cold or warm for icing'))));
+    }
+    return h('div', { class: 'dx' }, hero, h('div', { class: 'dx-grid' }, checks, flow), h('div', { class: 'dx-grid' }, aps, route));
+  }
   // ── Detalles propios ──────────────────────────────────────────────────────
   function weightsDetail() {
     const w = o.weights || {}, fu = o.fuel || {};
