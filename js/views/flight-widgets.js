@@ -423,15 +423,15 @@ export function widgetsView(c) {
   function build(it, i) {
     const def = CAT[it.id], r = def.render(it.size) || {};
     const ed = c.editing ? h('div', { class: 'fwd-ed' },
-      h('button', { type: 'button', 'aria-label': T('Mover antes', 'Move earlier'), disabled: i === 0, onClick: (e) => { e.stopPropagation(); [layout[i - 1], layout[i]] = [layout[i], layout[i - 1]]; save(); } }, '‹'),
-      h('button', { type: 'button', 'aria-label': T('Mover después', 'Move later'), disabled: i === layout.length - 1, onClick: (e) => { e.stopPropagation(); [layout[i + 1], layout[i]] = [layout[i], layout[i + 1]]; save(); } }, '›'),
-      def.sizes.length > 1 ? h('button', { type: 'button', class: 'sz', 'aria-label': T('Cambiar tamaño', 'Change size'), title: T('Tamaño', 'Size'), onClick: (e) => { e.stopPropagation(); const sz = def.sizes; it.size = sz[(sz.indexOf(it.size) + 1) % sz.length]; save(); } }, SIZE_TXT[it.size]) : null,
       r.lock ? null : h('button', { type: 'button', class: 'hu', 'aria-label': T('Cambiar color', 'Change colour'), title: T('Color', 'Colour'), onClick: (e) => { e.stopPropagation(); it.hue = HUES[(HUES.indexOf(it.hue) + 1) % HUES.length]; save(); } }, h('i', { style: { background: it.hue || def.hue } })),
-      r.lock ? null : h('button', { type: 'button', class: 'fi', 'aria-label': T('Relleno: color entero o suave', 'Fill: solid or soft'), title: T('Relleno', 'Fill'), onClick: (e) => { e.stopPropagation(); const cur = it.fill || def.fill || 'soft'; const nx = cur === 'solid' ? 'soft' : 'solid'; it.fill = nx === (def.fill || 'soft') ? null : nx; save(); } }, h('i', { class: (it.fill || def.fill || 'soft') === 'solid' ? 'on' : '' })),
-      h('button', { type: 'button', class: 'rm', 'aria-label': T('Quitar', 'Remove'), onClick: (e) => { e.stopPropagation(); layout.splice(i, 1); save(); } }, icon('close', 16))) : null;
+      r.lock ? null : h('button', { type: 'button', class: 'fi', 'aria-label': T('Relleno: color entero o suave', 'Fill: solid or soft'), title: T('Relleno', 'Fill'), onClick: (e) => { e.stopPropagation(); const cur = it.fill || def.fill || 'soft'; const nx = cur === 'solid' ? 'soft' : 'solid'; it.fill = nx === (def.fill || 'soft') ? null : nx; save(); } }, h('i', { class: (it.fill || def.fill || 'soft') === 'solid' ? 'on' : '' }))
+) : null;
+    // Esquina para cambiar el tamaño arrastrando (solo si el widget tiene más de un tamaño).
+    const grip = c.editing && def.sizes.length > 1 ? h('span', { class: 'fwd-rs', 'aria-hidden': 'true', title: T('Arrastra para cambiar el tamaño', 'Drag to resize') }) : null;
+    const del = c.editing ? h('button', { type: 'button', class: 'fwd-del', 'aria-label': `${T('Quitar', 'Remove')} ${def.t}`, onClick: (e) => { e.stopPropagation(); layout.splice(i, 1); save(); } }, '−') : null;
     let held = false;
     const go = () => { if (held) { held = false; return; } if (!c.editing) openW(def, it.id); };
-    const el = card(def, it.id, it.size, r, go, ed, it);
+    const el = card(def, it.id, it.size, r, go, [ed, grip, del], it);
     if (!c.editing) {
       // Dejar pulsado un widget un segundo entra en el modo editar (como en el iPhone).
       el.addEventListener('pointerdown', (e) => {
@@ -446,21 +446,65 @@ export function widgetsView(c) {
       el.addEventListener('contextmenu', (e) => e.preventDefault());
     }
     if (c.editing) {
-      // Arrastrar para mover: se suelta encima de otro widget y se coloca en su sitio.
+      el.setAttribute('data-nodrag', '');   // en el simulador, arrastrar un widget lo mueve; arrastrar por fuera mueve la pantalla
       el.addEventListener('pointerdown', (e) => {
-        if (e.target.closest('button')) return;
-        el.classList.add('drag'); el.setPointerCapture?.(e.pointerId);
-        let over = null;
-        const mv = (ev) => { const t2 = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.fwd'); if (over && over !== t2) over.classList.remove('over'); over = t2 && t2 !== el ? t2 : null; over?.classList.add('over'); };
-        const up = () => {
-          el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); el.classList.remove('drag'); over?.classList.remove('over');
-          const to = over ? layout.findIndex((x) => x.id === over.getAttribute('data-id')) : -1;
-          if (to >= 0) { const [m] = layout.splice(i, 1); layout.splice(to, 0, m); save(); }
-        };
-        el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+        if (e.button > 0 || e.target.closest('button')) return;
+        if (e.target.closest('.fwd-rs')) startResize(e, el, it, def); else startMove(e, el);
       });
     }
     return { el, update: r.update };
+  }
+  // ── Arrastrar: mover y cambiar de tamaño ─────────────────────────────────
+  const SZ = { s: [1, 1], w: [2, 1], t: [1, 2], l: [2, 2] };
+  let dragging = false;
+  // En pantallas táctiles el arrastre empieza al dejar el dedo quieto un momento; si lo mueves antes, desplaza la página.
+  addEventListener('touchmove', (e) => { if (dragging) e.preventDefault(); }, { passive: false });
+  const scrollerOf = (n) => { for (let x = n; x && x !== document.body; x = x.parentElement) { const cs = getComputedStyle(x); if (/(auto|scroll)/.test(cs.overflowY) && x.scrollHeight > x.clientHeight + 1) return x; } return document.scrollingElement; };
+  function gesture(e, el, onStart, onMove, onEnd) {
+    const touch = e.pointerType === 'touch', x0 = e.clientX, y0 = e.clientY, id = e.pointerId;
+    let on = false, last = e, raf = 0, timer = 0;
+    const sc = scrollerOf(grid);
+    const begin = () => { on = true; dragging = true; try { el.setPointerCapture(id); } catch { /* sin captura */ } onStart(last); tick(); };
+    // Cerca del borde de arriba o de abajo, la pantalla se desplaza sola mientras arrastras.
+    const tick = () => { if (!on) return; const r = sc === document.scrollingElement ? { top: 0, bottom: innerHeight } : sc.getBoundingClientRect(); const y = last.clientY, edge = 70;
+      const v = y < r.top + edge ? -Math.ceil((r.top + edge - y) / 6) : y > r.bottom - edge ? Math.ceil((y - (r.bottom - edge)) / 6) : 0;
+      if (v) { sc.scrollTop += v; onMove(last); } raf = requestAnimationFrame(tick); };
+    const mv = (ev) => { if (ev.pointerId !== id) return; last = ev; const far = Math.hypot(ev.clientX - x0, ev.clientY - y0) > 8;
+      if (!on) { if (far) { if (touch) return stop(); begin(); } else return; } onMove(ev); };
+    const up = (ev) => { if (ev.pointerId !== id) return; const was = on; stop(); if (was) onEnd(ev); };
+    function stop() { clearTimeout(timer); cancelAnimationFrame(raf); on = false; dragging = false; removeEventListener('pointermove', mv, true); removeEventListener('pointerup', up, true); removeEventListener('pointercancel', up, true); }
+    addEventListener('pointermove', mv, true); addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true);
+    if (touch) timer = setTimeout(() => { if (!on) begin(); }, 220);
+  }
+  function startMove(e, el) {
+    let ghost = null, dx = 0, dy = 0;
+    gesture(e, el, (ev) => {
+      const r = el.getBoundingClientRect(); dx = ev.clientX - r.left; dy = ev.clientY - r.top;
+      ghost = el.cloneNode(true); ghost.classList.add('fwd-ghost'); Object.assign(ghost.style, { width: `${r.width}px`, height: `${r.height}px`, left: `${r.left}px`, top: `${r.top}px` });
+      document.body.append(ghost); el.classList.add('fwd-hole'); navigator.vibrate?.(15);
+    }, (ev) => {
+      ghost.style.left = `${ev.clientX - dx}px`; ghost.style.top = `${ev.clientY - dy}px`;
+      const t2 = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.fwg.editing > .fwd');
+      if (!t2 || t2 === el) return;
+      const r = t2.getBoundingClientRect(), after = ev.clientY > r.top + r.height * 0.5 || (ev.clientY > r.top && ev.clientX > r.left + r.width * 0.5);
+      grid.insertBefore(el, after ? t2.nextSibling : t2);
+    }, () => {
+      ghost?.remove(); el.classList.remove('fwd-hole');
+      const order = [...grid.children].map((n) => n.getAttribute('data-id'));
+      layout.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)); save();
+    });
+  }
+  function startResize(e, el, it, def) {
+    let r0 = null, cw = 0, rh = 0, size = it.size;
+    gesture(e, el, () => {
+      r0 = el.getBoundingClientRect(); const gs = getComputedStyle(grid), gap = parseFloat(gs.columnGap) || 12, cols = gs.gridTemplateColumns.split(' ').length;
+      cw = (grid.clientWidth - gap * (cols - 1)) / cols + gap; rh = (parseFloat(gs.gridAutoRows) || 188) + gap; el.classList.add('fwd-sizing');
+    }, (ev) => {
+      const wc = Math.max(1, Math.min(2, Math.round((ev.clientX - r0.left) / cw))), hr = Math.max(1, Math.min(2, Math.round((ev.clientY - r0.top) / rh)));
+      // El tamaño permitido más parecido al que marcas con el ratón o el dedo.
+      const best = def.sizes.map((k) => [k, Math.abs(SZ[k][0] - wc) + Math.abs(SZ[k][1] - hr)]).sort((a, b) => a[1] - b[1])[0][0];
+      if (best !== size) { el.classList.remove(size); el.classList.add(best); size = best; }
+    }, () => { el.classList.remove('fwd-sizing'); if (size !== it.size) { it.size = size; save(); } });
   }
   function card(def, id, size, r, onTap, extra, it = {}) {
     // Color: el del estado manda si lo hay (briefing firmado o no); si no, el que elija el piloto o el del widget.
@@ -480,7 +524,7 @@ export function widgetsView(c) {
     c.editing ? null : h('button', { class: 'btn ghost small', type: 'button', onClick: () => c.onClassic() }, T('Vista clásica', 'Classic view')));
   let head, done = null, pl = null;
   if (c.editing) {
-    head = h('div', { class: 'fwh' }, h('div', {}, h('h1', {}, T('Editar widgets', 'Edit widgets')), h('small', {}, T('Arrastra para mover, cambia el tamaño o quita widgets. Se guarda para todos tus vuelos.', 'Drag to move, resize or remove widgets. It is kept for all your flights.'))), acts);
+    head = h('div', { class: 'fwh' }, h('div', {}, h('h1', {}, T('Editar widgets', 'Edit widgets')), h('small', {}, T('Arrastra un widget para moverlo y su esquina para cambiar el tamaño. Se guarda para todos tus vuelos.', 'Drag a widget to move it and its corner to resize it. It is kept for all your flights.'))), acts);
   } else {
     const t = o.times || {}, blk = t.schedOut && t.schedIn ? fmtDur((t.schedIn - t.schedOut) / 1000) : null;
     const end = (ap, tm, cls) => h('div', { class: `fwr-e ${cls}` }, h('b', {}, ap.icao || '—'), h('small', {}, ap.name || ''), tm ? h('em', {}, fmtZ(tm)) : null);

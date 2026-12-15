@@ -2794,3 +2794,19 @@ button.lb-row:hover { background: color-mix(in srgb, var(--accent) 7%, transpare
 .dx-leg { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 8px; font-size: 12px; color: var(--muted); }
 .dx-leg s { display: inline-block; width: 18px; height: 4px; border-radius: 2px; margin-right: 6px; vertical-align: middle; background: color-mix(in srgb, var(--text) 35%, transparent); } .dx-leg s.b { background: #3fc7ff; height: 6px; }
 @media (max-width: 860px) { .dx-hero, .dx-grid { grid-template-columns: 1fr; } .dx-ckg { grid-template-columns: 1fr; } .dx-plus { text-align: center; } }
+
+/* Widgets: arrastrar para mover y esquina para el tamaño (v1.0.253) */
+.fwg.editing .fwd { cursor: grab; overflow: visible; }
+.fwd-ed { left: 10px; right: auto; bottom: 10px; justify-content: flex-start; }
+.fwd-del { position: absolute; top: -9px; left: -9px; z-index: 3; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--bg); background: #8a93a8; color: #fff; font-size: 20px; font-weight: 800; line-height: 1; display: grid; place-items: center; cursor: pointer; padding: 0; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
+.fwd-del:hover { background: #e5484d; }
+.fwd-rs { position: absolute; right: 6px; bottom: 6px; z-index: 3; width: 30px; height: 30px; border-radius: 0 0 16px 0; cursor: nwse-resize; touch-action: none;
+  background: linear-gradient(135deg, transparent 50%, rgba(255,255,255,.0) 50%), repeating-linear-gradient(135deg, transparent 0 5px, currentColor 5px 7px); color: var(--text); opacity: .55;
+  -webkit-mask: linear-gradient(135deg, transparent 52%, #000 52%); mask: linear-gradient(135deg, transparent 52%, #000 52%); }
+.fwd-rs:hover { opacity: .9; }
+.fwd-hole { opacity: .25; animation: none !important; border-style: dashed !important; }
+.fwd-hole > * { visibility: hidden; }
+.fwd-ghost { position: fixed !important; z-index: 2000; margin: 0; pointer-events: none; animation: none !important; transform: scale(1.04) rotate(1.2deg); box-shadow: 0 24px 50px -12px rgba(0,0,0,.55); opacity: .96; cursor: grabbing; }
+.fwd-ghost .fwd-ed, .fwd-ghost .fwd-rs, .fwd-ghost .fwd-del { display: none; }
+.fwd-sizing { animation: none !important; outline: 3px solid var(--accent); outline-offset: 3px; }
+body:has(.fwd-ghost) { cursor: grabbing; user-select: none; }
