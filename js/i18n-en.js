@@ -1,6 +1,8 @@
 // Diccionario español → inglés. Las claves se aplican a textos completos o como fragmentos (palabras completas),
 // la más larga primero, así que sirven también para frases con datos intercalados.
 export const EN = {
+  // De-icing y anti-icing se escriben igual en los dos idiomas: sin esto, el «De» se traducía como «Of» («Of-icing»).
+  'De-icing': 'De-icing', 'de-icing': 'de-icing', 'Anti-icing': 'Anti-icing', 'anti-icing': 'anti-icing',
   'Modo streamer': 'Streamer mode',
   'Ocultar mi nombre': 'Hide my name',
   'Con el modo streamer activo no se ve tu nombre en ninguna pantalla de la EFB: se muestra tu código de piloto (AEA0001...). Útil para compartir pantalla o hacer streaming.': 'With streamer mode on, your name is not shown anywhere in the EFB: it shows your pilot code (AEA0001...). Useful for screen sharing or streaming.',
