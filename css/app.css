@@ -2712,3 +2712,7 @@ button.lb-row:hover { background: color-mix(in srgb, var(--accent) 7%, transpare
 @media (max-width: 760px) { .fwd-hr.w { grid-template-columns: 1fr; gap: 8px; } }
 /* En el simulador las animaciones van a una sola vuelta para no gastar FPS; el tambaleo de editar es la excepción (solo dura mientras editas). */
 .in-sim .fwg.editing .fwd { animation-iteration-count: infinite !important; }
+
+/* Widget Ground (v1.0.245) */
+.fwd-btns { display: flex; gap: 8px; margin-top: auto; padding-top: 10px; flex-wrap: wrap; }
+.fwd-btns .fwd-go { margin-top: 0; }

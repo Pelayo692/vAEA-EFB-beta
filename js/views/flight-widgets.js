@@ -8,6 +8,7 @@ import { runwayHeading } from '../calc.js';
 import { CATEGORY_LABEL } from '../metar.js';
 import { classifyNotam, activeNotams, brief } from '../notams.js';
 import { lang } from '../i18n.js';
+import { callDeice } from '../deice.js';
 import { shownName } from '../streamer.js';
 
 const T = (es, en) => (lang === 'en' ? en : es);
@@ -229,6 +230,12 @@ function catalog(c) {
         if (size === 's') return { body: h('div', { class: 'fwp-b' }, h('div', {}, big(avgTxt, 'sm'), line(T('de media', 'on average'))), chart) };
         return { body: h('div', { class: 'fwp-b' }, chart, line(`${T('Media', 'Average')}: ${avgTxt}`),
           size === 'l' ? h('div', { class: 'fwd-chips' }, h('span', {}, h('small', {}, T('Más cola', 'Most tail')), h('b', {}, `${fmtNum(Math.round(Math.max(0, mxT)))} kt`)), h('span', {}, h('small', {}, T('Más cara', 'Most head')), h('b', {}, `${fmtNum(Math.round(Math.max(0, -mnT)))} kt`))) : null) };
+      } },
+    ground: { ic: 'ground', hue: '#3f8cff', t: 'Ground', d: T('Abre Zibo › Ground y pide el deshielo', 'Opens Zibo › Ground and requests de-icing'), sizes: ['s', 'w'], app: 'zibo',
+      render(size) {
+        return { body: h('div', {}, big(T('Handling', 'Handling'), 'sm'), line(T('Puertas, GPU, combustible, embarque y pushback.', 'Doors, GPU, fuel, boarding and pushback.')),
+          h('div', { class: 'fwd-btns' }, h('button', { class: 'btn small fwd-go', type: 'button', onClick: (e) => { e.stopPropagation(); callDeice(); } }, T('Deshielo', 'De-icing')),
+            size === 'w' ? h('button', { class: 'btn small ghost fwd-go', type: 'button', onClick: (e) => { e.stopPropagation(); c.goApp('zibo'); } }, T('Abrir Ground', 'Open Ground')) : null)) };
       } },
     performance: { ic: 'calc', hue: '#4a63d8', t: 'Performance', d: T('Abre el cálculo de despegue', 'Opens the takeoff calculation'), sizes: ['s', 'w'], app: 'calculos',
       render(size) {

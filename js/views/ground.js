@@ -6,6 +6,7 @@ import { lang } from '../i18n.js';
 import { weightOut, wUnit } from '../fmt.js';
 import { store } from '../store.js';
 import { boardingFinished, buildLoadsheet } from '../acars.js';
+import { callDeice } from '../deice.js';
 
 const T = (es, en) => (lang === 'en' ? en : es);
 const kg = (v) => `${Math.round(v).toLocaleString(lang === 'en' ? 'en-GB' : 'es-ES')} kg`;
@@ -228,6 +229,9 @@ export function buildGround(flight) {
       h('button', { class: 'btn', type: 'button', onClick: () => act({ a: 'pb_reconnect' }) }, T('Reconectar', 'Reconnect')),
       h('button', { class: 'btn ghost', type: 'button', onClick: () => act({ a: 'pb_stop' }) }, T('Parar', 'Stop')),
       refs.chockBtn = h('button', { class: 'btn', type: 'button', 'aria-pressed': 'false', onClick: () => act({ a: 'chocks' }) }, T('Calzos y conos', 'Chocks and cones')))),
+    panel(T('Deshielo', 'De-icing'), h('div', { class: 'stack' },
+      h('p', { class: 'muted' }, T('Llama al camión de deshielo del Zibo para quitar la nieve y el hielo de las alas antes de rodar.', 'Calls the Zibo de-icing truck to clear snow and ice from the wings before taxi.')),
+      h('button', { class: 'btn primary', type: 'button', onClick: () => callDeice() }, T('Pedir camión de deshielo', 'Request de-icing truck')))),
     panel(T('Estado', 'Status'), refs.list));
 
   root.append(refs.state, h('div', { class: 'gd-grid' }, h('section', { class: 'panel gd-stage' }, h('div', { class: 'panel-b' }, plane,
