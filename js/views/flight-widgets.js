@@ -230,7 +230,7 @@ function catalog(c) {
         return { body: h('div', { class: 'fwp-b' }, chart, line(`${T('Media', 'Average')}: ${avgTxt}`),
           size === 'l' ? h('div', { class: 'fwd-chips' }, h('span', {}, h('small', {}, T('Más cola', 'Most tail')), h('b', {}, `${fmtNum(Math.round(Math.max(0, mxT)))} kt`)), h('span', {}, h('small', {}, T('Más cara', 'Most head')), h('b', {}, `${fmtNum(Math.round(Math.max(0, -mnT)))} kt`))) : null) };
       } },
-    deice: { ic: 'snow', hue: '#1f8fd6', fill: 'solid', t: 'De-icing', d: T('Hielo en la salida y camión de de-icing y anti-icing del Zibo', 'Departure icing and the Zibo de-icing and anti-icing truck'), sizes: ['s', 'w'], app: 'zibo',
+    deice: { ic: 'snow', hue: '#1f8fd6', fill: 'solid', t: 'De-icing', d: T('Hielo en la salida y camión del Zibo para de-icing y anti-icing', 'Departure icing and the Zibo de-icing and anti-icing truck'), sizes: ['s', 'w'], app: 'zibo',
       render(size) {
         // Condiciones de hielo en tierra: 10 °C o menos con humedad visible (niebla, precipitación o visibilidad de 1600 m o menos).
         const a = ap('dep'), m = a ? c.wxCard(a) : null;
@@ -240,7 +240,7 @@ function catalog(c) {
         const why = !m || !isNum(m.temp) ? T('Falta la temperatura de salida.', 'Departure temperature unknown.')
           : `${a.icao} ${m.temp} °C${(m.wx || []).length ? ` · ${(m.wx || []).join(' ')}` : ''}${isNum(m.vis_m) && m.vis_m < 9999 ? ` · ${fmtNum(m.vis_m)} m` : ''}`;
         return { badge: icing ? h('span', { class: 'fwd-icing' }, 'ICING') : null, body: h('div', { class: `fwd-ice${icing ? ' on' : ''}` }, h('span', { class: 'fwd-flake', 'aria-hidden': 'true' }, icon('snow', 150)), big(head), line(why),
-          size === 'w' ? line(icing ? T('Toca para pedir el de-icing antes de rodar. ENG A/I en rodaje y despegue.', 'Tap to request de-icing before taxi. ENG A/I for taxi and takeoff.') : T('Toca para pedir el camión de de-icing en Zibo › Ground.', 'Tap to request the de-icing truck in Zibo › Ground.')) : null) };
+          size === 'w' ? line(icing ? T('Toca para pedir el de-icing antes de rodar. ENG A/I en rodaje y despegue.', 'Tap to request de-icing before taxi. ENG A/I for taxi and takeoff.') : T('Toca para pedir el de-icing en Zibo › Ground.', 'Tap to request the de-icing truck in Zibo › Ground.')) : null) };
       } },
     performance: { ic: 'calc', hue: '#4a63d8', t: 'Performance', d: T('Abre el cálculo de despegue', 'Opens the takeoff calculation'), sizes: ['s', 'w'], app: 'calculos',
       render(size) {
