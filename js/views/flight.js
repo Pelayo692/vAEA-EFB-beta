@@ -1361,7 +1361,7 @@ export function mount(root, ctx) {
     if (wDetail) {
       const custom = wDetail.startsWith('w:') ? widgetDetail(wDetail.slice(2), ctx) : null;
       const title = custom ? custom.title : (TABS.find(([id]) => id === wDetail)?.[1] || '');
-      view.append(h('div', { class: 'fwh fwh-d' }, h('button', { class: 'btn ghost small', type: 'button', onClick: () => { wDetail = null; render(); } }, `← ${Tw('Mi vuelo', 'My flight')}`), h('h1', {}, title)));
+      view.append(h('div', { class: 'fwh fwh-d' }, h('h1', {}, title)));
       if (custom) { view.append(custom.el); updateLive(); return; }
       tabSel = wDetail; refs.body = h('div', { class: 'fl-body' }); view.append(refs.body); paintTab(); return;
     }
@@ -1370,10 +1370,16 @@ export function mount(root, ctx) {
     updateLive();
   }
 
+  // La casa, dentro de un widget o editando, vuelve a la cuadrícula de widgets en vez de al inicio.
+  const onHome = (e) => {
+    if (store.get().settings.flightView === 'classic' || (!wDetail && !wEditing)) return;
+    e.preventDefault(); wDetail = null; wEditing = false; render(); window.scrollTo?.({ top: 0 });
+  };
+  window.addEventListener('efb:home', onHome);
   render();
   const offStore = store.subscribe((_s, keys) => { if (keys.includes('flight') || keys.includes('bookings') || keys.includes('settings') || keys.includes('sb')) render(); });
   const offTel = telemetry.subscribe(() => updateLive());
   const tick = setInterval(() => { if (!document.hidden && store.get().flight) updateLive(); }, 30_000);
   const liveTimer = setInterval(() => { if (!document.hidden) loadLive(true); }, 90_000);
-  return () => { alive = false; offStore(); offTel(); clearInterval(tick); clearInterval(liveTimer); };
+  return () => { alive = false; window.removeEventListener('efb:home', onHome); offStore(); offTel(); clearInterval(tick); clearInterval(liveTimer); };
 }

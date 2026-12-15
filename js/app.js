@@ -111,7 +111,9 @@ function start() {
   store.subscribe?.(applyBrightness);
   const top = h('header', { class: 'top' }, brand(), chip, h('div', { class: 'clock', 'aria-label': 'Hora' }, clockZ, clockL), reloadButton(), brightnessButton(), themeBtn,
     h('a', { class: 'profile-btn', href: '#/perfil', 'aria-label': 'Perfil', title: 'Perfil' }, avatarEl(() => shownName(store.get().pilot?.name))));
-  const homeBtn = h('a', { class: 'home-btn', href: `#/${HOME.id}`, 'aria-label': 'Volver a la pantalla de inicio', title: 'Inicio' }, icon('home', 26));
+  // Una pantalla puede quedarse el toque de la casa para volver atrás dentro de sí misma (Flight: de un widget a la cuadrícula).
+  const homeBtn = h('a', { class: 'home-btn', href: `#/${HOME.id}`, 'aria-label': 'Volver a la pantalla de inicio', title: 'Inicio',
+    onClick: (e) => { if (!window.dispatchEvent(new CustomEvent('efb:home', { cancelable: true }))) e.preventDefault(); } }, icon('home', 26));
   root.append(h('div', { id: 'app' }, top, main, homeBtn));
 
   const paintChip = () => {

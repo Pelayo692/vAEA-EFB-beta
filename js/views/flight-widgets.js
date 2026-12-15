@@ -303,8 +303,22 @@ export function widgetsView(c) {
       h('button', { type: 'button', 'aria-label': T('Mover después', 'Move later'), disabled: i === layout.length - 1, onClick: (e) => { e.stopPropagation(); [layout[i + 1], layout[i]] = [layout[i], layout[i + 1]]; save(); } }, '›'),
       def.sizes.length > 1 ? h('button', { type: 'button', class: 'sz', 'aria-label': T('Cambiar tamaño', 'Change size'), onClick: (e) => { e.stopPropagation(); const s = def.sizes; it.size = s[(s.indexOf(it.size) + 1) % s.length]; save(); } }, SIZE_TXT[it.size]) : null,
       h('button', { type: 'button', class: 'rm', 'aria-label': T('Quitar', 'Remove'), onClick: (e) => { e.stopPropagation(); layout.splice(i, 1); save(); } }, icon('close', 16))) : null;
-    const el = h('article', { class: `fwd ${it.size}${r.tone ? ` ${r.tone}` : ''}`, 'data-id': it.id, style: `--hue:${r.hue || def.hue || 'var(--accent)'}`, onClick: () => { if (!c.editing) openW(def, it.id); } },
-      h('div', { class: 'fwd-h' }, h('span', { class: 'fwd-ic', 'aria-hidden': 'true' }, icon(def.ic || 'info', 15)), h('button', { type: 'button', class: 'fwd-t', onClick: (e) => { e.stopPropagation(); if (!c.editing) openW(def, it.id); } }, def.t), r.badge || null), r.body, ed);
+    let held = false;
+    const go = () => { if (held) { held = false; return; } if (!c.editing) openW(def, it.id); };
+    const el = card(def, it.id, it.size, r, go, ed);
+    if (!c.editing) {
+      // Dejar pulsado un widget 2 s entra en el modo editar.
+      el.addEventListener('pointerdown', (e) => {
+        if (e.button > 0) return;
+        const x0 = e.clientX, y0 = e.clientY;
+        el.classList.add('press');
+        const tm = setTimeout(() => { held = true; stop(); navigator.vibrate?.(30); c.onEdit(true); }, 2000);
+        const mv = (ev) => { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 12) stop(); };
+        function stop() { clearTimeout(tm); el.classList.remove('press'); el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', stop); el.removeEventListener('pointercancel', stop); el.removeEventListener('pointerleave', stop); }
+        el.addEventListener('pointermove', mv); el.addEventListener('pointerup', stop); el.addEventListener('pointercancel', stop); el.addEventListener('pointerleave', stop);
+      });
+      el.addEventListener('contextmenu', (e) => e.preventDefault());
+    }
     if (c.editing) {
       // Arrastrar para mover: se suelta encima de otro widget y se coloca en su sitio.
       el.addEventListener('pointerdown', (e) => {
@@ -322,6 +336,10 @@ export function widgetsView(c) {
     }
     return { el, update: r.update };
   }
+  function card(def, id, size, r, onTap, extra) {
+    return h('article', { class: `fwd ${size}${r.tone ? ` ${r.tone}` : ''}`, 'data-id': id, style: `--hue:${r.hue || def.hue || 'var(--accent)'}`, onClick: onTap },
+      h('div', { class: 'fwd-h' }, h('span', { class: 'fwd-ic', 'aria-hidden': 'true' }, icon(def.ic || 'info', 15)), h('button', { type: 'button', class: 'fwd-t', onClick: (e) => { e.stopPropagation(); onTap(); } }, def.t), r.badge || null), r.body, extra || null);
+  }
   function paint() { clear(grid); items = layout.map(build); items.forEach((x) => grid.append(x.el)); }
   paint();
 
@@ -330,11 +348,11 @@ export function widgetsView(c) {
   phase.dataset.k = ph0.key;
   const acts = h('div', { class: 'fwh-a' }, c.editing ? null : phase,
     c.editing ? h('button', { class: 'btn ghost small', type: 'button', onClick: () => { layout = DEFAULT_WIDGETS.map((x) => ({ ...x })); save(); } }, T('Restaurar', 'Reset')) : null,
-    h('button', { class: `btn small${c.editing ? ' primary' : ''}`, type: 'button', onClick: () => c.onEdit(!c.editing) }, c.editing ? T('Hecho', 'Done') : T('Editar', 'Edit')),
+    c.editing ? h('button', { class: 'btn small primary', type: 'button', onClick: () => c.onEdit(false) }, T('Hecho', 'Done')) : null,
     c.editing ? null : h('button', { class: 'btn ghost small', type: 'button', onClick: () => c.onClassic() }, T('Vista clásica', 'Classic view')));
   let head, done = null, pl = null;
   if (c.editing) {
-    head = h('div', { class: 'fwh' }, h('div', {}, h('h1', {}, T('Mi vuelo · editando', 'My flight · editing')), h('small', {}, T('Arrastra para mover, cambia el tamaño o quita widgets. Se guarda para todos tus vuelos.', 'Drag to move, resize or remove widgets. It is kept for all your flights.'))), acts);
+    head = h('div', { class: 'fwh' }, h('div', {}, h('h1', {}, T('Editar widgets', 'Edit widgets')), h('small', {}, T('Arrastra para mover, cambia el tamaño o quita widgets. Se guarda para todos tus vuelos.', 'Drag to move, resize or remove widgets. It is kept for all your flights.'))), acts);
   } else {
     const t = o.times || {}, blk = t.schedOut && t.schedIn ? fmtDur((t.schedIn - t.schedOut) / 1000) : null;
     const end = (ap, tm, cls) => h('div', { class: `fwr-e ${cls}` }, h('b', {}, ap.icao || '—'), h('small', {}, ap.name || ''), tm ? h('em', {}, fmtZ(tm)) : null);
@@ -342,7 +360,7 @@ export function widgetsView(c) {
     pl = h('span', { class: 'pl' }, svg('svg', { viewBox: '-17 -13 34 26', width: 34, height: 26, 'aria-hidden': 'true' }, svg('path', { d: PLANE })));
     const chips = [[flight.aircraft?.type, flight.aircraft?.reg].filter(Boolean).join(' '), o.cruiseAlt ? lvl(o.cruiseAlt) : null, o.distNm ? `${fmtNum(Math.round(o.distNm))} NM` : null, blk ? `${T('bloque', 'block')} ${blk}` : null].filter(Boolean);
     head = h('header', { class: 'fwr' },
-      h('div', { class: 'fwr-top' }, h('div', { class: 'fwr-cs' }, h('b', {}, flight.callsign || T('Mi vuelo', 'My flight')), ...chips.map((x) => h('span', {}, x))), acts),
+      h('div', { class: 'fwr-top' }, h('div', { class: 'fwr-cs' }, flight.callsign ? h('b', {}, flight.callsign) : null, ...chips.map((x) => h('span', {}, x))), acts),
       h('div', { class: 'fwr-route' }, end(flight.dep, t.schedOut, 'a'), h('div', { class: 'fwr-tk', 'aria-hidden': 'true' }, h('i', { class: 'ln' }), done, pl), end(flight.arr, t.schedIn, 'b')));
   }
   const paintHero = () => {
@@ -353,8 +371,11 @@ export function widgetsView(c) {
   paintHero();
   const missing = Object.keys(CAT).filter((id) => !layout.some((x) => x.id === id));
   const tray = c.editing ? h('section', { class: 'fwt', 'aria-label': T('Añadir widgets', 'Add widgets') }, h('h2', {}, T('Añadir widgets', 'Add widgets')),
-    missing.length ? h('div', { class: 'fwt-g' }, ...missing.map((id) => h('button', { type: 'button', class: 'fwt-i', onClick: () => { layout.push({ id, size: CAT[id].sizes[0] }); save(); } },
-      h('b', {}, CAT[id].t), h('small', {}, CAT[id].d), h('span', { class: 'add' }, icon('plus', 18))))) : h('p', { class: 'muted' }, T('Ya tienes todos los widgets.', 'You already have every widget.'))) : null;
+    missing.length ? h('div', { class: 'fwg fwt-p' }, ...missing.map((id) => {
+      const def = CAT[id], sz = def.sizes[0], add = () => { layout.push({ id, size: sz }); save(); };
+      let r; try { r = def.render(sz) || {}; } catch { r = { body: h('div', { class: 'fwd-s' }, def.d) }; }
+      return card(def, id, sz, r, add, h('button', { type: 'button', class: 'fwt-add', 'aria-label': `${T('Añadir', 'Add')} ${def.t}`, onClick: (e) => { e.stopPropagation(); add(); } }, icon('plus', 20)));
+    })) : h('p', { class: 'muted' }, T('Ya tienes todos los widgets.', 'You already have every widget.'))) : null;
   const el = h('section', { class: 'fwv' }, head, grid, tray);
 
   return {
