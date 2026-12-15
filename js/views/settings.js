@@ -7,6 +7,7 @@ import { telemetry } from '../telemetry.js';
 import { getAccessToken } from '../auth.js';
 import { isDesktopDevice } from '../device.js';
 import { loadPerfDb, importPerfFile, perfMeta, getFcom } from '../perfdb.js';
+import { streamerOn, shownName, shownId } from '../streamer.js';
 
 export function mount(root, ctx) {
   const { store, session } = ctx;
@@ -24,7 +25,7 @@ export function mount(root, ctx) {
 
     // Cuenta
     add('cuenta', panel('Cuenta', h('div', { class: 'stack' },
-      kvRows([['Piloto', pilot?.name || '–'], pilot?.username ? ['Usuario', pilot.username] : null, pilot?.rank ? ['Rango', pilot.rank] : null, ['Aerolínea', CONFIG.va.name],
+      kvRows([['Piloto', shownName(pilot?.name, '–')], pilot?.username ? ['Usuario', shownId(pilot.username)] : null, pilot?.rank ? ['Rango', pilot.rank] : null, ['Aerolínea', CONFIG.va.name],
         ['Origen de la sesión', demo ? 'Modo demostración' : 'vAMSYS', demo ? 'warn-t' : 'ok-t'],
         !demo && CONFIG.va.vamsysId ? ['Verificación de aerolínea', pilot?.vaVerified ? 'Verificada' : 'La API no indica la aerolínea; el acceso queda limitado por el cliente OAuth de tu VA'] : null]),
       h('div', { class: 'row' }, h('button', { class: 'btn danger', type: 'button', onClick: () => { session.endSession(); location.hash = ''; location.reload(); } }, demo ? 'Salir de la demostración' : 'Cerrar sesión')))));
@@ -69,7 +70,7 @@ export function mount(root, ctx) {
     loadPerfDb().then(() => { if (`${!!perfMeta()}|${!!getFcom()}` !== perfAntes) render(); });
 
     // SimBrief
-    const sb = textInput(s.simbriefUser, { placeholder: 'Usuario o ID numérico', onInput: (e) => store.setSettings({ simbriefUser: e.target.value.trim() }) });
+    const sb = textInput(streamerOn() ? '••••' : s.simbriefUser, { placeholder: 'Usuario o ID numérico', onInput: (e) => { if (!streamerOn()) store.setSettings({ simbriefUser: e.target.value.trim() }); } }); if (streamerOn()) sb.disabled = true;
     const test = h('button', { class: 'btn', type: 'button', onClick: async () => { test.disabled = true; await session.loadSimbrief(); test.disabled = false; } }, 'Comprobar conexión con SimBrief');
     add('vuelo', panel('SimBrief', h('div', { class: 'stack' },
       field('Usuario de SimBrief', sb, { hint: 'Es el alias de Navigraph o el ID numérico que ves en SimBrief → Ajustes de la cuenta. Se recuerda en este dispositivo y el plan se carga solo al despachar en vAMSYS.' }),
@@ -98,7 +99,7 @@ export function mount(root, ctx) {
         const token = await getAccessToken();
         const res = await fetch(`${String(CONFIG.sync.url).replace(/\/$/, '')}/pair`, { method: renew ? 'POST' : 'GET', headers: { Authorization: `Bearer ${token}` } });
         if (!res.ok) throw new Error(String(res.status));
-        codeEl.textContent = (await res.json()).code;
+        codeEl.textContent = streamerOn() ? '••••' : (await res.json()).code;
       } catch { codeEl.textContent = '—'; toast('No se pudo obtener el código. Comprueba la conexión e inténtalo de nuevo.'); }
     };
     const cloudPanel = () => (store.get().demo
@@ -142,6 +143,11 @@ export function mount(root, ctx) {
             field('Dirección de AEA Connect', bridge, { hint: 'No hace falta escribir nada: viene puesta (localhost).' })))) : null,
       s.telemetryMode === 'off' ? note('Sin simulador conectado verás el plan y las herramientas, pero no la posición del avión en el mapa.') : null)));
     add('sim', connectPanel());
+
+    // Modo streamer
+    add('general', panel('Modo streamer', h('div', { class: 'stack' },
+      field('Ocultar mi nombre', seg([[false, 'No'], [true, 'Sí']], !!s.streamer, (v) => { store.setSettings({ streamer: v === true || v === 'true' }); render(); }, { label: 'Ocultar mi nombre' })),
+      h('p', { class: 'muted' }, 'Con el modo streamer activo no se ve tu nombre en ninguna pantalla de la EFB: se muestra tu código de piloto (AEA0001...). Útil para compartir pantalla o hacer streaming.'))));
 
     // Unidades y apariencia
     add('general', panel('Unidades y apariencia', h('div', { class: 'stack' },

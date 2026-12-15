@@ -1,5 +1,7 @@
 // Foto de perfil del piloto: se reduce a un cuadrado pequeño y se guarda solo en este dispositivo.
 import { h } from './util.js';
+import { streamerOn } from './streamer.js';
+import { store } from './store.js';
 
 const KEY = 'efb.avatar';
 const subs = new Set();
@@ -37,13 +39,14 @@ export const initials = (name) => (name || '?').split(/\s+/).filter(Boolean).sli
 export function avatarEl(name, cls = '') {
   const el = h('span', { class: `avatar ${cls}`, 'aria-hidden': 'true' });
   const paint = () => {
-    const d = getAvatar();
+    const d = streamerOn() ? '' : getAvatar(); // en modo streamer tampoco se ve la foto
     el.style.backgroundImage = d ? `url("${d}")` : '';
     el.textContent = d ? '' : initials(name());
     el.classList.toggle('has-photo', !!d);
   };
   paint();
   const off = onAvatar(paint);
+  store.subscribe((_s, keys) => { if (keys.includes('settings') || keys.includes('pilot')) paint(); }); // modo streamer / cambio de piloto
   el._off = off; el.repaint = paint;
   return el;
 }

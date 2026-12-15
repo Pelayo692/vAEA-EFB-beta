@@ -5,6 +5,7 @@ import { h, svg, icon, clear, toast } from '../util.js';
 import { lang, locale } from '../i18n.js';
 import { rankProgress } from '../vamsys.js';
 import { avatarEl, getAvatar, setAvatar, clearAvatar } from '../avatar.js';
+import { shownName, shownId } from '../streamer.js';
 
 const T = (es, en) => (lang === 'en' ? en : es);
 const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -101,13 +102,13 @@ export function mount(root, ctx) {
       h('header', {}, h('span', {}, CONFIG.va.name), demo ? h('em', {}, T('Modo demostración', 'Demo mode')) : null),
       h('div', { class: 'pc-main' },
         h('div', { class: 'pf-photo' },
-          avatarEl(() => store.get().pilot?.name, 'big'),
+          avatarEl(() => shownName(store.get().pilot?.name, T('Piloto','Pilot')), 'big'),
           h('button', { class: 'pf-photo-btn', type: 'button', 'aria-label': T('Cambiar foto de perfil', 'Change profile photo'), title: T('Cambiar foto de perfil', 'Change profile photo'), onClick: () => picker.click() }, icon('image', 18)),
           getAvatar() ? h('button', { class: 'pf-photo-btn rm', type: 'button', 'aria-label': T('Quitar foto', 'Remove photo'), title: T('Quitar foto', 'Remove photo'), onClick: () => { clearAvatar(); draw(); } }, icon('minus', 18)) : null),
         h('div', { class: 'pc-who' },
-          h('h1', {}, pilot?.name || T('Piloto', 'Pilot')),
+          h('h1', {}, shownName(pilot?.name, T('Piloto', 'Pilot'))),
           rankName ? h('p', { class: 'pc-rank' }, icon('bolt', 16), rankName, pilot?.honoraryRank ? h('span', {}, pilot.honoraryRank) : null) : null,
-          h('p', { class: 'pc-meta' }, [pilot?.username, since ? T(`desde ${since}`, `since ${since}`) : ''].filter(Boolean).join('  ·  '))),
+          h('p', { class: 'pc-meta' }, [pilot?.username ? shownId(pilot.username) : '', since ? T(`desde ${since}`, `since ${since}`) : ''].filter(Boolean).join('  ·  '))),
         rankName ? h('div', { class: 'pc-ep' }, epaulette(rankName, 132)) : null),
       h('div', { class: 'pc-facts' },
         fact('hours', T('Horas de vuelo', 'Flight hours'), pilot?.hours, { decimals: 1, unit: 'h' }),

@@ -8,6 +8,7 @@ import { runwayHeading } from '../calc.js';
 import { CATEGORY_LABEL } from '../metar.js';
 import { classifyNotam, activeNotams, brief } from '../notams.js';
 import { lang } from '../i18n.js';
+import { shownName } from '../streamer.js';
 
 const T = (es, en) => (lang === 'en' ? en : es);
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -106,7 +107,7 @@ function catalog(c) {
     briefing: { ic: 'check', hue: '#e8a100', t: 'Briefing', d: T('Si está firmado o falta firmarlo', 'Whether it is signed'), sizes: ['s', 'w'], tab: 'briefing',
       render() {
         const sg = c.getSign(flight);
-        if (sg) return { tone: 'green', body: h('div', {}, big(T('Firmado', 'Signed')), line(fmtZ(sg.at)), sg.name ? line(sg.name) : null) };
+        if (sg) return { tone: 'green', body: h('div', {}, big(T('Firmado', 'Signed')), line(fmtZ(sg.at)), sg.name ? line(shownName(sg.name, T('Piloto', 'Pilot'))) : null) };
         return { tone: 'amber', body: h('div', {}, big(T('Sin firmar', 'Not signed')), line(T('Fírmalo antes de calzos fuera.', 'Sign it before off blocks.')),
           h('button', { class: 'btn small fwd-go fwd-sign', type: 'button', onClick: (e) => { e.stopPropagation(); c.open('briefing'); } }, T('Firmar', 'Sign'))) };
       } },

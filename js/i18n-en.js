@@ -1,6 +1,9 @@
 // Diccionario español → inglés. Las claves se aplican a textos completos o como fragmentos (palabras completas),
 // la más larga primero, así que sirven también para frases con datos intercalados.
 export const EN = {
+  'Modo streamer': 'Streamer mode',
+  'Ocultar mi nombre': 'Hide my name',
+  'Con el modo streamer activo no se ve tu nombre en ninguna pantalla de la EFB: se muestra tu código de piloto (AEA0001...). Útil para compartir pantalla o hacer streaming.': 'With streamer mode on, your name is not shown anywhere in the EFB: it shows your pilot code (AEA0001...). Useful for screen sharing or streaming.',
   'MACG sin datos: carga el perf-fcom.json actualizado en Ajustes.': 'MACG unavailable: load the updated perf-fcom.json in Settings.',
   'peso máx.': 'max weight',
   'requerido': 'required',

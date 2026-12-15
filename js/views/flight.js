@@ -18,6 +18,7 @@ import { inSim } from '../device.js';
 import { ofpTab } from '../ofpview.js';
 import { xwLimit, xwState, tailState, phaseOf, condFromWx, windFlags } from '../windlimits.js';
 import { perfilTab } from './flight-perfil.js';
+import { streamerOn, shownName, shownFirst } from '../streamer.js';
 import { widgetsView, widgetDetail } from './flight-widgets.js';
 
 const PLANE = 'M12 2c.8 0 1.5.7 1.5 1.5V9l8 4.5v2l-8-2V18l2 1.5V21l-3.5-1L8.5 21v-1.5l2-1.5v-4.5l-8 2v-2l8-4.5V3.5C10.5 2.7 11.2 2 12 2z';
@@ -1005,8 +1006,8 @@ export function mount(root, ctx) {
       clear(box);
       const saved = getSign(flight);
       if (saved) {
-        box.append(h('div', { class: 'pp-signed' }, h('img', { src: saved.img, alt: T('Firma del comandante', 'Captain signature') }),
-          h('div', { class: 'pp-sline' }, h('span', {}, `${saved.name || name || ''}`), h('span', {}, `${T('Firmado', 'Signed')} ${dm(saved.at)}`))),
+        box.append(h('div', { class: 'pp-signed' }, streamerOn() ? null : h('img', { src: saved.img, alt: T('Firma del comandante', 'Captain signature') }),
+          h('div', { class: 'pp-sline' }, h('span', {}, shownName(saved.name || name, T('Piloto', 'Pilot'))), h('span', {}, `${T('Firmado', 'Signed')} ${dm(saved.at)}`))),
           h('button', { class: 'pp-btn pp-noprint', type: 'button', onClick: () => { setSign(flight, null); paintSignChip(); draw(); } }, T('Volver a firmar', 'Sign again')));
         return;
       }
@@ -1118,7 +1119,7 @@ export function mount(root, ctx) {
     const s7 = sec('7', T('PLAN', 'FLIGHT PLAN'), table(null, [row(T('Ruta', 'Route'), ''), row(T('Distancia', 'Distance'), o.distNm ? `${fmtNum(Math.round(o.distNm))} NM` : '–'), row(T('Nivel de crucero', 'Cruise level'), o.cruiseAlt ? fl3(o.cruiseAlt) : '–'), row(T('Índice de coste', 'Cost index'), o.costIndex ?? '–')].slice(1)),
       h('div', { class: 'pp-route' }, `${flight.dep.icao} ${flight.route || o.route || ''} ${flight.arr.icao}`.replace(/\s+/g, ' ')));
 
-    const date = t.schedOut || t.estOut || o.generatedMs, name = pilot?.name || '';
+    const date = t.schedOut || t.estOut || o.generatedMs, name = shownName(pilot?.name, T('Piloto', 'Pilot'));
     const head = h('header', { class: 'pp-head' },
       h('div', {}, h('b', { class: 'pp-co' }, 'VIRTUAL AIR EUROPA'), h('small', {}, T('BRIEFING DE VUELO', 'FLIGHT BRIEFING'))),
       h('div', { class: 'pp-id' }, h('b', {}, o.callsign || flight.callsign || ''), h('span', {}, `${flight.dep.icao} → ${flight.arr.icao}`), date ? h('small', {}, dm(date)) : null));
@@ -1305,7 +1306,7 @@ export function mount(root, ctx) {
 
     if (!flight) {
       append(view, [
-        h('h1', { style: { fontSize: '24px' } }, pilot?.name ? `Hola, ${pilot.name.split(' ')[0]}` : 'Tu vuelo'),
+        h('h1', { style: { fontSize: '24px' } }, pilot?.name ? `Hola, ${shownFirst(pilot.name)}` : 'Tu vuelo'),
         sbStatus(),
         bookingsPanel(),
         panel('', empty('Todavía no hay vuelo', 'Reserva un vuelo en vAMSYS y despáchalo con SimBrief: aparecerá aquí.')),
@@ -1316,7 +1317,7 @@ export function mount(root, ctx) {
     const nb = newerBanner();
     if (nb) view.append(nb);
     if (!demo && flight.ofp?.times?.generatedMs && Date.now() - flight.ofp.times.generatedMs > 6 * 3600_000) view.append(note('Este plan se generó hace más de 6 horas. Revisa que sigue siendo válido (viento, combustible, NOTAM).', 'warn'));
-    const foot = () => h('div', { class: 'row between fl-foot' }, h('span', { class: 'muted' }, pilot ? `${pilot.name}${pilot.rank ? ` · ${pilot.rank}` : ''}` : ''),
+    const foot = () => h('div', { class: 'row between fl-foot' }, h('span', { class: 'muted' }, pilot ? `${shownName(pilot.name)}${pilot.rank ? ` · ${pilot.rank}` : ''}` : ''),
       h('div', { class: 'row' }, store.get().settings.flightView === 'classic' ? h('button', { class: 'btn ghost small', type: 'button', onClick: () => { wDetail = null; store.setSettings({ flightView: 'widgets' }); } }, lang === 'en' ? 'Widget view' : 'Vista de widgets') : null,
         h('button', { class: 'btn ghost small', type: 'button', title: 'Quita este vuelo de la EFB. La reserva sigue en vAMSYS.', onClick: () => { session.dismissFlight(); toast('Vuelo quitado de la EFB. La reserva sigue en vAMSYS.'); } }, 'Quitar vuelo')));
     if (store.get().settings.flightView !== 'classic') { renderWidgets(flight); view.append(foot()); loadLive(); return; }

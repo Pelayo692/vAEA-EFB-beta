@@ -9,6 +9,7 @@ import { loadFlights } from '../vamsys.js';
 import { summarize, demoFlights, buildPassport, gcNm, BUTTER, SOFT } from '../logbook-core.js';
 import { countryName } from '../countries.js';
 import { flightMap } from './logbook-map.js';
+import { shownName, shownId } from '../streamer.js';
 
 const T = (es, en) => (lang === 'en' ? en : es);
 const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -421,8 +422,8 @@ function passportTab(D, st, ctx) {
     h('div', { class: 'lb-pass-n' }, h('b', {}, S.vaVisited), h('span', {}, `/ ${S.vaTotal}`), h('small', {}, T('destinos sellados', 'destinations stamped'))),
     h('p', { class: 'lb-pass-sub' }, T(`${seenCountries} ${seenCountries === 1 ? 'país' : 'países'} · ${P.pages.length} ${P.pages.length === 1 ? 'página' : 'páginas'}`, `${seenCountries} ${seenCountries === 1 ? 'country' : 'countries'} · ${P.pages.length} ${P.pages.length === 1 ? 'page' : 'pages'}`)),
     h('dl', { class: 'lb-holder' },
-      pilot?.name ? [h('dt', {}, T('Titular', 'Holder')), h('dd', {}, pilot.name)] : null,
-      pilot?.username ? [h('dt', {}, T('N.º de piloto', 'Pilot no.')), h('dd', {}, pilot.username)] : null,
+      pilot?.name ? [h('dt', {}, T('Titular', 'Holder')), h('dd', {}, shownName(pilot.name, T('Piloto', 'Pilot')))] : null,
+      pilot?.username ? [h('dt', {}, T('N.º de piloto', 'Pilot no.')), h('dd', {}, shownId(pilot.username))] : null,
       first ? [h('dt', {}, T('Primer sello', 'First stamp')), h('dd', {}, dFull.format(first))] : null),
     S.vaVisited === S.vaTotal && S.vaTotal ? h('p', { class: 'lb-gold-t' }, T('¡Pasaporte completo!', 'Passport complete!')) : h('p', { class: 'muted' }, T(`Cada aeropuerto nuevo de la red suma un sello. Te faltan ${S.vaTotal - S.vaVisited}.`, `Every new airport in the network adds a stamp. ${S.vaTotal - S.vaVisited} to go.`)),
     ring(pct, `${Math.round(pct * 100)}%`, T('Completado', 'Completed'), '', 'gold'));

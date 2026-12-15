@@ -4,6 +4,7 @@ import { panel, empty, selectInput, loading, confirmDialog } from '../ui.js';
 import { flightKey } from '../store.js';
 import { getSign } from '../signature.js';
 import { openBriefing } from './flight.js';
+import { shownName } from '../streamer.js';
 
 let DATA = null;
 async function lists() {
@@ -50,7 +51,7 @@ export function mount(root, ctx) {
     function draw() {
       clear(host);
       { const f = store.get().flight, sg = f?.ofp ? getSign(f) : null;
-        if (f?.ofp) host.append(sg ? h('div', { class: 'fl-signbar ok' }, `Briefing firmado por ${sg.name || 'el comandante'}`) : h('a', { class: 'fl-signbar pend', href: '#/vuelo', onClick: () => openBriefing() }, 'El briefing de este vuelo está sin firmar. Fírmalo en Vuelo › Briefing antes de empezar las listas.')); }
+        if (f?.ofp) host.append(sg ? h('div', { class: 'fl-signbar ok' }, `Briefing firmado por ${shownName(sg.name, 'el comandante')}`) : h('a', { class: 'fl-signbar pend', href: '#/vuelo', onClick: () => openBriefing() }, 'El briefing de este vuelo está sin firmar. Fírmalo en Vuelo › Briefing antes de empezar las listas.')); }
       const L = st.list, P = L.phases[st.phase];
       const total = P.items.length, n = phaseCount(P);
       const complete = n === total;
