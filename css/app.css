@@ -2716,3 +2716,5 @@ button.lb-row:hover { background: color-mix(in srgb, var(--accent) 7%, transpare
 /* Widget Ground (v1.0.245) */
 .fwd-btns { display: flex; gap: 8px; margin-top: auto; padding-top: 10px; flex-wrap: wrap; }
 .fwd-btns .fwd-go { margin-top: 0; }
+.fwd-dei { background: #3fc7ff; border-color: #3fc7ff; color: #05202c; font-weight: 700; }
+.fwd-ice { display: flex; flex-direction: column; flex: 1; }
