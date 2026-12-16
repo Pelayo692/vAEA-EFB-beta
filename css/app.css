@@ -2873,13 +2873,6 @@ body:has(.fwd-ghost) { cursor: grabbing; user-select: none; }
 .lb-page.lb-cover small { min-height: 1em; font-size: 12px; letter-spacing: .16em; }
 .lb-page.lb-cover .cv-fan { font-style: normal; font-size: 10.5px; letter-spacing: .08em; opacity: .75; }
 .lb-book.two .lb-page.cvp { transform-origin: left center; border-radius: 0 16px 16px 0; }
-.lb-page.themed { color: var(--pt); background: var(--pp); }
-.lb-page.themed header.pp-h { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 30px 16px 0; text-align: center; }
-.lb-page.themed header.pp-h::after { display: none; }
-.pp-band { position: absolute; left: 0; right: 0; top: 0; height: 16px; background: var(--pb); box-shadow: 0 1px 0 rgba(0, 0, 0, .12); }
-.pp-flag { display: block; width: 78px; height: 52px; border-radius: 3px; overflow: hidden; box-shadow: 0 0 0 .5px rgba(0, 0, 0, .3), 0 3px 8px rgba(0, 0, 0, .22); margin-bottom: 4px; }
-.pp-flag svg { display: block; width: 100%; height: 100%; }
-.lb-page.themed header .pp-n { font-size: 16px; letter-spacing: .2em; text-indent: .2em; }
-.pp-o { font-size: 11px; line-height: 1.25; opacity: .75; max-width: 88%; }
-.pp-p { position: absolute; right: 14px; top: 26px; font-style: normal; font-size: 11px; opacity: .6; }
-.lb-page.themed .lb-pstamp { mix-blend-mode: multiply; }
+.lb-page.lb-cover .cv-home { display: grid; justify-items: center; gap: 12px; }
+.lb-page.lb-cover .pp-flag { width: 84px; height: 56px; margin: 0; box-shadow: 0 0 0 1px rgba(233, 196, 106, .55), 0 4px 10px rgba(0, 0, 0, .4); }
+.lb-page.lb-cover .cv-off { font-size: 11px; letter-spacing: .14em; opacity: .85; }

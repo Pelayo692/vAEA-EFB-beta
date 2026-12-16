@@ -319,9 +319,9 @@ function flightsTab(D, st, redraw) {
 const INKS = ['#2f7de0', '#e04848', '#8b5cf0', '#12a87d', '#e68a10', '#d63f9d', '#0fa3b4'];
 const hash = (s) => { let x = 2166136261; for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } return x >>> 0; };
 const SLOTS = {
-  1: [{ x: 50, y: 58, s: 54, r: -5 }],
-  2: [{ x: 38, y: 42, s: 42, r: -8 }, { x: 62, y: 74, s: 42, r: 6 }],
-  3: [{ x: 33, y: 38, s: 34, r: -7 }, { x: 67, y: 57, s: 34, r: 5 }, { x: 36, y: 79, s: 34, r: -3 }],
+  1: [{ x: 50, y: 52, s: 58, r: -5 }],
+  2: [{ x: 38, y: 34, s: 46, r: -8 }, { x: 62, y: 70, s: 46, r: 6 }],
+  3: [{ x: 33, y: 29, s: 37, r: -7 }, { x: 67, y: 52, s: 37, r: 5 }, { x: 36, y: 76, s: 37, r: -3 }],
 };
 
 function stampSvg(code, name, dateTxt, ink) {
@@ -383,23 +383,25 @@ function passportTab(D, st, ctx) {
   const COVER = { cover: true };
   const allPages = (per) => (per === 2 ? [null, COVER, ...P.pages] : [COVER, ...P.pages]);
   const coverPage = (side) => h('article', { class: `lb-page lb-cover cvp${side ? ` ${side}` : ''}`, 'aria-label': T('Portada', 'Cover') },
-    h('b', { class: 'cv-c' }, 'VIRTUAL AIR EUROPA'), emblem(), h('em', {}, T('PASAPORTE DE PILOTO', 'PILOT PASSPORT')),
+    h('b', { class: 'cv-c' }, 'VIRTUAL AIR EUROPA'), coverCrest(), h('em', {}, T('PASAPORTE DE PILOTO', 'PILOT PASSPORT')),
     h('small', {}, shownName(pilot?.name, '') ? shownName(pilot.name).toUpperCase() : ''), h('i', { class: 'cv-fan' }, T('Documento de fantasía · no oficial', 'Fantasy document · not official')));
+  const coverCrest = () => {
+    const th2 = themeOf(P.home);
+    if (!th2) return emblem();
+    return h('div', { class: 'cv-home' }, flagEl(th2), h('small', { class: 'cv-off' }, lang === 'en' ? th2.en : th2.es), emblem());
+  };
   const flagEl = (th2) => { const el = h('span', { class: 'pp-flag', 'aria-hidden': 'true' }); el.innerHTML = th2.flag; return el; };
   function pageEl(p, side, dir) {
     if (!p) return h('article', { class: `lb-page ${side} blank` }, h('span', { class: 'lb-blank' }, T('Página en blanco', 'Blank page')));
     if (p.cover) return coverPage(side === 'r' ? 'r2' : '');
-    const th2 = themeOf(p.country), name = countryName(p.country, loc);
-    const head = th2
-      ? h('header', { class: 'pp-h' }, h('span', { class: 'pp-band' }), flagEl(th2), h('b', { class: 'pp-n' }, name.toUpperCase()), h('small', { class: 'pp-o' }, lang === 'en' ? th2.en : th2.es), p.parts > 1 ? h('em', { class: 'pp-p' }, `${p.part}/${p.parts}`) : null)
-      : h('header', {}, h('i', {}, p.country), h('b', {}, name.toUpperCase()), h('small', {}, p.parts > 1 ? `${p.part}/${p.parts}` : ''));
-    return h('article', { class: `lb-page ${side}${dir ? ` turn-${dir}` : ''}${th2 ? ' themed' : ''}`, style: th2 ? `--pp:${th2.paper};--pi:${th2.ink};--pt:${th2.tx};--pb:${th2.band}` : null, 'aria-label': `${name} · ${p.n}` },
-      head,
+    const name = countryName(p.country, loc);
+    return h('article', { class: `lb-page ${side}${dir ? ` turn-${dir}` : ''}`, 'aria-label': `${name} · ${p.n}` },
+      h('header', {}, h('i', {}, p.country), h('b', {}, name.toUpperCase()), h('small', {}, p.parts > 1 ? `${p.part}/${p.parts}` : '')),
       h('div', { class: 'lb-slots' }, p.stamps.map((st2, i) => {
         const slot = SLOTS[p.stamps.length][i], hs = hash(st2.icao);
         const x = slot.x + (hs % 7) - 3, y = slot.y + ((hs >> 4) % 5) - 2, r = slot.r + ((hs >> 8) % 7) - 3;
         return h('button', { type: 'button', class: `lb-pstamp${st.pick === st2.icao ? ' sel' : ''}`, 'data-icao': st2.icao, style: `left:${x}%;top:${y}%;--s:${slot.s}%;--rot:${r}deg`, 'aria-label': `${city(st2.icao)}, ${dShort.format(st2.first)}`, onClick: () => show(st.pick === st2.icao ? null : st2.icao) },
-          stampSvg(iata(st2.icao), city(st2.icao).replace(/\s*\(.*\)/, ''), dShort.format(st2.first), th2 ? th2.ink : INKS[hash(st2.icao) % INKS.length]),
+          stampSvg(iata(st2.icao), city(st2.icao).replace(/\s*\(.*\)/, ''), dShort.format(st2.first), INKS[hash(st2.icao) % INKS.length]),
           st2.touches > 1 ? h('span', { class: 'lb-x' }, `×${st2.touches}`) : null);
       })),
       h('footer', {}, `${String(p.n).padStart(3, '0')} · ${T('fantasía', 'fantasy')}`));
