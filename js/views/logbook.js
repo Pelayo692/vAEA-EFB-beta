@@ -9,6 +9,7 @@ import { loadFlights } from '../vamsys.js';
 import { summarize, demoFlights, buildPassport, gcNm, BUTTER, SOFT } from '../logbook-core.js';
 import { countryName } from '../countries.js';
 import { flightMap } from './logbook-map.js';
+import { flapRow, flapIn, COLS } from '../flapboard.js';
 import { shownName, shownId } from '../streamer.js';
 
 const T = (es, en) => (lang === 'en' ? en : es);
@@ -280,17 +281,11 @@ function flightsTab(D, st, redraw) {
     rows.forEach((el, id) => { el.classList.toggle('sel', id === st.sel); el.setAttribute('aria-pressed', id === st.sel ? 'true' : 'false'); });
     if (was || !f.ok || !D.pos[f.dep] || !D.pos[f.arr]) { map.select(null); map.fit(true); } else map.select(keyOf(f), { dep: f.dep, arr: f.arr });
   };
+  const fo = { T, iata: D.iata, city: D.city, locale: locale(), bestId: S.bestLanding?.id };
+  let mode = 'wide';
   const row = (f) => {
-    const land = f.ok && f.landing !== null ? h('span', { class: 'l' }, fpmTxt(f.landing), ' ', h('small', {}, 'fpm'), f.cls === 'butter' ? icon('star', 12) : null)
-      : h('span', { class: 'l st' }, f.status === 'rejected' ? T('Rechazado', 'Rejected') : f.ok ? '—' : T('En revisión', 'In review'));
-    const el = h('button', { type: 'button', class: `lb-row${f.ok ? '' : f.status === 'rejected' ? ' rejected' : ' pending'}${st.sel === f.id ? ' sel' : ''}`, 'aria-pressed': st.sel === f.id ? 'true' : 'false', onClick: () => pickRow(f) },
-      h('span', { class: 'd' }, f.when ? dFmt.format(f.when) : '—', f.isNew ? h('em', { class: 'lb-new' }, T('Nuevo destino', 'New destination')) : null),
-      h('span', { class: 'f' }, f.callsign || f.flight || '—'),
-      h('span', { class: 'r' }, h('b', {}, D.iata(f.dep) || '—'), h('i', {}, '→'), h('b', {}, D.iata(f.arr) || '—'), h('small', {}, `${D.city(f.dep)} · ${D.city(f.arr)}`)),
-      h('span', { class: 'a' }, [f.type, f.reg].filter(Boolean).join(' · ') || '—'),
-      h('span', { class: 't' }, f.minutes ? hm(f.minutes) : '—'),
-      h('span', { class: 'n' }, f.distNm ? `${fmtN(f.distNm)} nm` : '—'),
-      land);
+    const el = h('button', { type: 'button', class: `fb-row${f.ok ? '' : f.status === 'rejected' ? ' rejected' : ' pending'}${st.sel === f.id ? ' sel' : ''}`, 'aria-pressed': st.sel === f.id ? 'true' : 'false',
+      'aria-label': [f.callsign, `${D.iata(f.dep)} → ${D.iata(f.arr)}`, f.when ? dFmt.format(f.when) : ''].filter(Boolean).join(', '), onClick: () => pickRow(f) }, ...flapRow(f, fo, mode));
     rows.set(f.id, el);
     return el;
   };
@@ -300,12 +295,21 @@ function flightsTab(D, st, redraw) {
     const g = groups.get(key) || { d, items: [] };
     g.items.push(x); groups.set(key, g);
   }
-  const list = shown.length ? h('div', { class: 'lb-rows' },
-    h('div', { class: 'lb-row head', 'aria-hidden': 'true' }, h('span', { class: 'd' }, T('Fecha', 'Date')), h('span', { class: 'f' }, T('Vuelo', 'Flight')), h('span', { class: 'r' }, T('Ruta', 'Route')), h('span', { class: 'a' }, T('Avión', 'Aircraft')), h('span', { class: 't' }, T('Duración', 'Duration')), h('span', { class: 'n' }, T('Distancia', 'Distance')), h('span', { class: 'l' }, T('Aterrizaje', 'Landing'))),
-    [...groups.values()].map((g) => {
-      const gm = g.items.filter((x) => x.ok).reduce((s, x) => s + x.minutes, 0);
-      return h('section', { class: 'lb-month' }, h('header', {}, h('h3', {}, g.d.getTime() ? cap(mFmt.format(g.d)) : '—'), h('span', {}, `${g.items.length} ${g.items.length === 1 ? T('vuelo', 'flight') : T('vuelos', 'flights')}${gm ? ` · ${fmtN(gm / 60, 1)} h` : ''}`)), g.items.map(row));
-    })) : h('p', { class: 'lb-none muted' }, T('Ningún vuelo con este filtro.', 'No flights match this filter.'));
+  const board = h('div', { class: 'lb-board', 'aria-label': T('Vuelos', 'Flights') });
+  const paintBoard = () => {
+    rows.clear(); clear(board);
+    board.style.setProperty('--cw', `${Math.max(9, Math.min(17, Math.floor((board.clientWidth - 24 - (COLS[mode] - 1) * 2) / COLS[mode])))}px`);
+    board.append(...[...groups.values()].map((g) => {
+      const gm = g.items.filter((x) => x.ok).reduce((s2, x) => s2 + x.minutes, 0);
+      return h('section', { class: 'fb-month' }, h('header', {}, h('h3', {}, g.d.getTime() ? cap(mFmt.format(g.d)) : '—'), h('span', {}, `${g.items.length} ${g.items.length === 1 ? T('vuelo', 'flight') : T('vuelos', 'flights')}${gm ? ` · ${fmtN(gm / 60, 1)} h` : ''}`)), g.items.map(row));
+    }));
+  };
+  const list = shown.length ? board : h('p', { class: 'lb-none muted' }, T('Ningún vuelo con este filtro.', 'No flights match this filter.'));
+  if (shown.length) requestAnimationFrame(() => {
+    const w = board.clientWidth || window.innerWidth;
+    mode = w >= 640 ? 'wide' : 'narrow'; paintBoard(); flapIn(board);
+    if (window.ResizeObserver) new ResizeObserver(() => { const m2 = board.clientWidth >= 640 ? 'wide' : 'narrow'; if (board.isConnected && m2 !== mode) { mode = m2; paintBoard(); } }).observe(board);
+  });
   if (st.sel) { const f = shown.find((x) => x.id === st.sel); if (f && f.ok) requestAnimationFrame(() => map.select(keyOf(f), { dep: f.dep, arr: f.arr, fitTo: false })); }
   return h('div', {}, yearBar, kindBar, sum, h('div', { class: 'lb-fl' }, h('div', { class: 'lb-fl-list' }, list), h('aside', { class: 'lb-fl-map' }, map.el)));
 }

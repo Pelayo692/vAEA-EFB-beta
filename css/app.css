@@ -2846,3 +2846,18 @@ body:has(.fwd-ghost) { cursor: grabbing; user-select: none; }
 .wk-alert.bad { background: rgba(120, 14, 24, .9); border: 2px solid #ff5a64; }
 .fwd.solid .st-chip:not(.st-c-stop) { background: rgba(0, 0, 0, .3); border-color: rgba(255, 255, 255, .75); color: #fff; }
 .fwd.solid .st-chip.st-c-warn .st { filter: brightness(1.25); }
+
+/* Logbook · Vuelos como cartel de salidas (js/flapboard.js) */
+.lb-board { --cw: 17px; padding: 6px 12px 12px; border-radius: 18px; background: #0c0d10; color: #ffd23f; overflow: hidden; }
+.fb-month header { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 12px 2px 8px; font-size: 12.5px; letter-spacing: .12em; text-transform: uppercase; color: #ffd23f; }
+.fb-month h3 { font-size: 13px; font-weight: 700; letter-spacing: .12em; } .fb-month header span { font-size: 12px; opacity: .8; }
+.fb-row { display: block; width: 100%; text-align: left; padding: 8px 6px; border: 0; border-top: 1px solid rgba(255, 255, 255, .08); background: transparent; color: inherit; font: inherit; cursor: pointer; border-radius: 0; }
+.fb-row:hover { background: rgba(255, 210, 63, .06); }
+.fb-row.sel { background: rgba(255, 210, 63, .12); box-shadow: 3px 0 0 #ffd23f inset; }
+.fb-row.pending { opacity: .8; } .fb-row.rejected { opacity: .5; }
+.fb-row:focus-visible { outline: 2px solid #ffd23f; outline-offset: -2px; }
+.fl { display: flex; gap: 2px; margin-bottom: 4px; justify-content: flex-start; }
+.fc { flex: none; width: var(--cw); height: calc(var(--cw) * 1.75); border-radius: 2px; text-align: center; font: 700 calc(var(--cw) * 1.2)/calc(var(--cw) * 1.75) 'DejaVu Sans Mono', Consolas, Menlo, 'Liberation Mono', monospace; color: #ffd23f; background: #1e2128 linear-gradient(to bottom, transparent calc(50% - .5px), rgba(0, 0, 0, .16) calc(50% - .5px), rgba(0, 0, 0, .16) calc(50% + .5px), transparent calc(50% + .5px)); }
+.fl.s .fc { height: calc(var(--cw) * 1.3); font-size: calc(var(--cw) * .9); line-height: calc(var(--cw) * 1.3); }
+.fc.sp { background: transparent; }
+.fc.nw { color: #4fe3cf; } .fc.bs { color: #c9a7ff; } .fc.kg { color: #7fe08a; } .fc.ko { color: #e8e8e8; } .fc.kh { color: #ff6b5e; }
