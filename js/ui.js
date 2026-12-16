@@ -1,5 +1,6 @@
 // Componentes de interfaz reutilizables.
 import { h, icon, clear } from './util.js';
+import { statusIcon } from './status.js';
 
 export function panel(title, body, { actions = null, flush = false, id = null } = {}) {
   return h('section', { class: 'panel', id },
@@ -45,7 +46,7 @@ export function tabs(items, active, onChange) {
 }
 
 export function note(text, kind = 'info') {
-  return h('div', { class: `note ${kind}`, role: kind === 'bad' ? 'alert' : null }, icon(kind === 'info' ? 'info' : 'warn', 20), h('div', {}, text));
+  return h('div', { class: `note ${kind}`, role: kind === 'bad' ? 'alert' : null }, statusIcon(kind === 'bad' ? 'stop' : kind === 'info' ? 'info' : kind === 'ok' ? 'ok' : 'warn', 20), h('div', {}, text));
 }
 
 export function empty(title, text, actions = null) {

@@ -1,4 +1,5 @@
 import { tr } from '../i18n.js';
+import { alertTone } from '../alerts.js';
 import { CONFIG, APP_VERSION } from '../config.js';
 import { h, icon, clear, toast } from '../util.js';
 import { PRESETS, getWallpaper, wallpaperCss, setPreset, setImage, clearWallpaper } from '../wallpaper.js';
@@ -145,6 +146,12 @@ export function mount(root, ctx) {
     add('sim', connectPanel());
 
     // Modo streamer
+    const onOff0 = (key, label) => field(label, seg([[true, 'Sí'], [false, 'No']], !!s[key], (v) => store.setSettings({ [key]: v === true || v === 'true' }), { label }));
+    const toneBtn = (lv, label) => h('button', { class: 'btn', type: 'button', onClick: () => alertTone(lv, true) }, label);
+    add('general', panel('Avisos', h('div', { class: 'stack' },
+      h('div', { class: 'fields' }, onOff0('alertSounds', 'Tonos de aviso')),
+      h('div', { class: 'row' }, toneBtn('info', 'Oír suave'), toneBtn('warn', 'Oír doble'), toneBtn('stop', 'Oír triple')),
+      h('p', { class: 'muted' }, 'Suenan solo con avisos de atención (doble) y de actúa ya (triple). Pueden pisar el audio de VATSIM: por eso están apagados.'))));
     add('general', panel('Modo streamer', h('div', { class: 'stack' },
       field('Ocultar mi nombre', seg([[false, 'No'], [true, 'Sí']], !!s.streamer, (v) => { store.setSettings({ streamer: v === true || v === 'true' }); render(); }, { label: 'Ocultar mi nombre' })),
       h('p', { class: 'muted' }, 'Con el modo streamer activo no se ve tu nombre en ninguna pantalla de la EFB: se muestra tu código de piloto (AEA0001...). Útil para compartir pantalla o hacer streaming.'))));

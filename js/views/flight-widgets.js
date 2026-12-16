@@ -9,7 +9,8 @@ import { CATEGORY_LABEL } from '../metar.js';
 import { classifyNotam, activeNotams, brief } from '../notams.js';
 import { lang } from '../i18n.js';
 import { callDeice } from '../deice.js';
-import { statusChip } from '../status.js';
+import { statusChip, statusIcon } from '../status.js';
+import { alertTone } from '../alerts.js';
 import { shownName } from '../streamer.js';
 
 const T = (es, en) => (lang === 'en' ? en : es);
@@ -127,7 +128,17 @@ function catalog(c) {
       render(size) {
         const sg = c.getSign(flight);
         if (sg) return { lock: true, hue: '#1f9d63', body: h('div', {}, big(T('Firmado', 'Signed')), line(fmtZ(sg.at)), sg.name ? line(sg.name) : null, sline('ok', T('En orden', 'All set')), size === 'w' ? line(T('Si cambias de plan, habrá que volver a firmarlo.', 'A new plan will need a new signature.')) : null) };
-        return { lock: true, hue: '#f0a400', body: h('div', {}, big(T('Sin firmar', 'Not signed')), sline('warn', T('Fírmalo antes de salir', 'Sign it before leaving')), line(T('Toca para abrirlo.', 'Tap to open it.'))) };
+        const slot = h('div', { class: 'fwd-s st-line' });
+        let was = null;
+        const paint = () => {
+          const mv = (c.state().d?.gsKt || 0) > 2, lv = mv ? 'stop' : 'warn';
+          if (lv === was) return;
+          if (lv === 'stop') alertTone('stop');
+          was = lv; clear(slot);
+          slot.append(statusChip(lv, lv === 'stop' ? T('Firma el briefing ya', 'Sign the briefing now') : T('Fírmalo antes de salir', 'Sign it before leaving')));
+        };
+        paint();
+        return { lock: true, hue: '#f0a400', body: h('div', {}, big(T('Sin firmar', 'Not signed')), slot, line(T('Toca para abrirlo.', 'Tap to open it.'))), update: paint };
       } },
     salida: { ic: 'flight', hue: '#19a7a0', t: T('Salida', 'Departure'), d: T('Pista, viento y QNH de salida', 'Departure runway, wind and QNH'), sizes: ['s', 'w', 't', 'l'], tab: 'pistas', render: (size) => airport('dep', size) },
     llegada: { ic: 'ground', hue: '#6a6ff0', t: T('Llegada', 'Arrival'), d: T('Pista, viento y QNH de destino', 'Arrival runway, wind and QNH'), sizes: ['s', 'w', 't', 'l'], tab: 'pistas', render: (size) => airport('arr', size) },
@@ -146,6 +157,7 @@ function catalog(c) {
             const pl = planAt(st.p.along), diff = isNum(pl) ? Math.round((fNow - W8(pl)) / 10) * 10 : null, land = isNum(pl) && isNum(fu.landing) ? fNow - (W8(pl) - W8(fu.landing)) : null;
             v.textContent = `${fmtNum(Math.round(fNow / 10) * 10)} ${unit}`;
             s1.textContent = diff === null ? T('a bordo', 'on board') : `${diff >= 0 ? '+' : '−'}${fmtNum(Math.abs(diff))} ${T('sobre el plan', 'vs plan')}`; s1.className = `fwd-s ${diff !== null && diff < 0 ? 'bad' : 'good'}`;
+            if (diff !== null) { const lv = diff < -150 ? 'warn' : 'ok'; s1.prepend(statusIcon(lv, 14), ' '); }
             s2.textContent = land !== null ? `${T('Al aterrizar', 'At landing')} ~${fmtNum(Math.round(land / 10) * 10)}` : '';
             ringEl.style.display = 'none'; legend.style.display = 'none'; return;
           }
@@ -162,11 +174,11 @@ function catalog(c) {
       render(size) {
         const w = o.weights || {}, rows = [['ZFW', w.zfw, w.maxZfw], ['TOW', w.tow, w.maxTow], ['LDW', w.ldw, w.maxLdw]].filter((r) => r[1] && r[2]);
         if (!rows.length) return { body: line(T('El plan no trae pesos.', 'The plan has no weights.')) };
-        const lim = rows.reduce((b, r) => (!b || r[2] - r[1] < b[2] - b[1] ? r : b), null);
+        const lim = rows.reduce((b, r) => (!b || r[2] - r[1] < b[2] - b[1] ? r : b), null), mg = lim[2] - lim[1], wlv = mg < 0 ? 'stop' : mg / lim[2] < 0.02 ? 'warn' : 'ok';
         const onb = size === 't' ? h('dl', { class: 'fwd-dl' }, ...[[T('Pasajeros', 'Passengers'), isNum(w.pax) ? fmtNum(w.pax) : null], [T('Equipaje', 'Baggage'), isNum(w.bags) ? fmtNum(w.bags) : null], [T('Carga', 'Cargo'), isNum(w.cargo) ? `${fmtNum(W8(w.cargo))} ${unit}` : null], [T('Carga de pago', 'Payload'), isNum(w.payload) ? `${fmtNum(W8(w.payload))} ${unit}` : null]].filter((x) => x[1]).flatMap(([k, val]) => [h('dt', {}, k), h('dd', {}, val)])) : null;
         return { body: h('div', {}, h('div', { class: 'fwd-wt' }, ...rows.map(([n, val, m]) => h('div', { class: n === lim[0] ? 'lim' : '' }, h('span', {}, n), h('b', {}, fmtNum(W8(val))),
           h('small', {}, size === 's' ? `+${fmtNum(W8(m - val))}` : `${T('máx.', 'max')} ${fmtNum(W8(m))} · ${T('margen', 'margin')} ${fmtNum(W8(m - val))}`)))),
-          size === 't' ? h('div', { class: 'fwx-call fwd-call' }, T(`El más ajustado es ${lim[0]}.`, `The tightest is ${lim[0]}.`)) : line(`${unit}${w.pax ? ` · ${fmtNum(w.pax)} ${T('pasajeros', 'passengers')}` : ''}`), onb) };
+          size === 't' ? h('div', { class: 'fwx-call fwd-call' }, T(`El más ajustado es ${lim[0]}.`, `The tightest is ${lim[0]}.`)) : h('div', {}, line(`${unit}${w.pax ? ` · ${fmtNum(w.pax)} ${T('pasajeros', 'passengers')}` : ''}`), size === 's' && wlv === 'ok' ? null : sline(wlv, wlv === 'stop' ? T('Pasa del máximo', 'Over the limit') : wlv === 'warn' ? T('Margen justo', 'Tight margin') : T('Dentro de límites', 'Within limits'))), onb) };
       } },
     notam: { ic: 'warn', hue: '#e8a100', t: 'NOTAM', d: T('Cuántos hay y si afectan a pistas', 'How many and whether they affect runways'), sizes: ['s', 'w', 't', 'l'], detail: () => notamDetail(),
       render(size) {
@@ -183,7 +195,7 @@ function catalog(c) {
         const rows = (c.aps || []).filter((a) => a.role !== 'alt' || size !== 's').map((a) => {
           const n = c.live?.net?.[a.icao], atis = (n?.atis || []).map((x) => x.code).filter(Boolean), atc = n?.atc || [];
           const txt = [atis.length ? `ATIS ${atis.join('/')}` : null, ...atc.map((x) => x.kind || x.call)].filter(Boolean).join(' · ');
-          const head = h('div', { class: 'fwd-atc' }, h('i', { class: `dot${txt ? '' : ' off'}` }), h('b', {}, a.icao), h('span', {}, size === 't' ? (txt ? '' : T('sin ATC', 'no ATC')) : txt || T('sin ATC', 'no ATC')));
+          const head = h('div', { class: 'fwd-atc' }, statusIcon(txt ? 'info' : 'idle', 16), h('b', {}, a.icao), h('span', {}, size === 't' ? (txt ? '' : T('sin ATC', 'no ATC')) : txt || T('sin ATC', 'no ATC')));
           if (size !== 't' || !txt) return head;
           return h('div', {}, head, h('ul', { class: 'fwd-atl' }, ...(n?.atis || []).map((x) => h('li', {}, h('span', {}, `ATIS ${x.code || ''}`), h('b', {}, x.freq || ''))), ...atc.map((x) => h('li', {}, h('span', {}, x.call), h('b', {}, x.freq || '')))));
         });
@@ -250,7 +262,7 @@ function catalog(c) {
         const head = !m || !isNum(m.temp) ? T('Sin METAR', 'No METAR') : icing ? T('Hay hielo', 'Icing') : m.temp <= 3 ? T('Frío, revisa', 'Cold, check') : T('Sin hielo', 'No icing');
         const why = !m || !isNum(m.temp) ? T('Falta la temperatura de salida.', 'Departure temperature unknown.')
           : `${a.icao} ${m.temp} °C${(m.wx || []).length ? ` · ${(m.wx || []).join(' ')}` : ''}${isNum(m.vis_m) && m.vis_m < 9999 ? ` · ${fmtNum(m.vis_m)} m` : ''}`;
-        return { badge: icing ? h('span', { class: 'fwd-icing' }, 'ICING') : null, body: h('div', { class: `fwd-ice${icing ? ' on' : ''}` }, h('span', { class: 'fwd-flake', 'aria-hidden': 'true' }, icon('snow', 150)), big(head), line(why),
+        return { badge: icing ? statusChip('warn', 'ICING') : null, body: h('div', { class: `fwd-ice${icing ? ' on' : ''}` }, h('span', { class: 'fwd-flake', 'aria-hidden': 'true' }, icon('snow', 150)), big(head), line(why),
           size === 'w' ? line(icing ? T('Pide el de-icing antes de rodar. ENG A/I en rodaje y despegue.', 'Request de-icing before taxi. ENG A/I for taxi and takeoff.') : T('Toca para ver el detalle y pedir el de-icing.', 'Tap for details and to request de-icing.')) : null) };
       } },
     performance: { ic: 'calc', hue: '#4a63d8', t: 'Performance', d: T('Abre el cálculo de despegue', 'Opens the takeoff calculation'), sizes: ['s', 'w'], app: 'calculos',
