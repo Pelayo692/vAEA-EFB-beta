@@ -9,6 +9,7 @@ import { CATEGORY_LABEL } from '../metar.js';
 import { classifyNotam, activeNotams, brief } from '../notams.js';
 import { lang } from '../i18n.js';
 import { callDeice } from '../deice.js';
+import { statusChip } from '../status.js';
 import { shownName } from '../streamer.js';
 
 const T = (es, en) => (lang === 'en' ? en : es);
@@ -48,6 +49,7 @@ function catalog(c) {
   const ap = (role) => (c.aps || []).find((a) => a.role === role);
   const catBadge = (m) => (m?.category && m.category !== 'UNK' ? h('span', { class: 'fwd-cat', style: { background: CATC[m.category] || '#5b6aa8' } }, CATEGORY_LABEL[m.category] || m.category) : null);
   const line = (...k) => h('div', { class: 'fwd-s' }, ...k);
+  const sline = (lv, ...k) => h('div', { class: 'fwd-s st-line' }, statusChip(lv, ...k));
   const big = (txt, cls = '') => h('b', { class: `fwd-v ${cls}` }, txt);
 
   function rose(hdg, wind, sz) {
@@ -124,8 +126,8 @@ function catalog(c) {
     briefing: { ic: 'check', hue: '#e8a100', t: 'Briefing', d: T('Si está firmado o falta firmarlo', 'Whether it is signed'), sizes: ['s', 'w'], tab: 'briefing',
       render(size) {
         const sg = c.getSign(flight);
-        if (sg) return { lock: true, hue: '#1f9d63', body: h('div', {}, big(T('Firmado', 'Signed')), line(fmtZ(sg.at)), sg.name ? line(sg.name) : null, size === 'w' ? line(T('Si cambias de plan, habrá que volver a firmarlo.', 'A new plan will need a new signature.')) : null) };
-        return { lock: true, hue: '#f0a400', body: h('div', {}, big(T('Sin firmar', 'Not signed')), line(T('Toca para abrirlo y firmarlo.', 'Tap to open and sign it.'))) };
+        if (sg) return { lock: true, hue: '#1f9d63', body: h('div', {}, big(T('Firmado', 'Signed')), line(fmtZ(sg.at)), sg.name ? line(sg.name) : null, sline('ok', T('En orden', 'All set')), size === 'w' ? line(T('Si cambias de plan, habrá que volver a firmarlo.', 'A new plan will need a new signature.')) : null) };
+        return { lock: true, hue: '#f0a400', body: h('div', {}, big(T('Sin firmar', 'Not signed')), sline('warn', T('Fírmalo antes de salir', 'Sign it before leaving')), line(T('Toca para abrirlo.', 'Tap to open it.'))) };
       } },
     salida: { ic: 'flight', hue: '#19a7a0', t: T('Salida', 'Departure'), d: T('Pista, viento y QNH de salida', 'Departure runway, wind and QNH'), sizes: ['s', 'w', 't', 'l'], tab: 'pistas', render: (size) => airport('dep', size) },
     llegada: { ic: 'ground', hue: '#6a6ff0', t: T('Llegada', 'Arrival'), d: T('Pista, viento y QNH de destino', 'Arrival runway, wind and QNH'), sizes: ['s', 'w', 't', 'l'], tab: 'pistas', render: (size) => airport('arr', size) },
@@ -172,7 +174,7 @@ function catalog(c) {
         const ORD = { rwy: 0, ad: 1, nav: 2, air: 3 }, imp = cl.filter((x) => x.c.kind !== 'other').sort((a, b) => ORD[a.c.kind] - ORD[b.c.kind]);
         const nList = { s: 0, w: 2, t: 4, l: 6 }[size] || 0;
         return { warn: imp.length > 0, body: h('div', {}, big(fmtNum(all.length)),
-          line(!all.length ? T('Sin NOTAM en el plan.', 'No NOTAMs in the plan.') : imp.length ? T(`${imp.length} afectan a pistas, ayudas, aeródromo o espacio aéreo.`, `${imp.length} affect runways, navaids, aerodrome or airspace.`) : T('Ninguno afecta a pistas, ayudas ni espacio aéreo.', 'None affect runways, navaids or airspace.')),
+          sline(!all.length ? 'ok' : imp.length ? 'warn' : 'ok', !all.length ? T('Sin NOTAM en el plan.', 'No NOTAMs in the plan.') : imp.length ? T(`${imp.length} afectan a pistas, ayudas, aeródromo o espacio aéreo.`, `${imp.length} affect runways, navaids, aerodrome or airspace.`) : T('Ninguno afecta a pistas, ayudas ni espacio aéreo.', 'None affect runways, navaids or airspace.')),
           imp.length ? h('div', { class: 'fwd-nk' }, ...[['rwy', T('Pista', 'Runway')], ['ad', T('Aeródromo', 'Aerodrome')], ['nav', T('Ayudas', 'Navaids')], ['air', T('Espacio', 'Airspace')]].map(([k, n]) => [n, imp.filter((x) => x.c.kind === k).length]).filter((x) => x[1]).map(([n, k]) => h('span', {}, h('b', {}, k), ` ${n}`))) : null,
           ...imp.slice(0, nList).map((x) => h('div', { class: 'fwd-not' }, h('b', {}, x.n.icao), ` ${brief(x.n, size === 'l' ? 120 : 70)}`))) };
       } },

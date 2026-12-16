@@ -3,6 +3,7 @@
 // baldosas con viento, visibilidad, techo, temperatura, QNH y luz. Debajo, las pistas con su viento, los avisos, la altitud
 // densidad, el viento por niveles de la ruta y, al final, el METAR y el TAF en texto.
 import { h, icon, clear, svg, toast, icaoOk } from '../util.js';
+import { statusIcon } from '../status.js';
 import { panel, field, numInput, textInput, selectInput, empty, note, loading } from '../ui.js';
 import { fetchAirportPos, fetchAirportElevFt } from '../wx.js';
 import { parseMetar, decodeMetarRows, metarMs, flightCategory } from '../metar.js';
@@ -249,7 +250,7 @@ export function mount(root, ctx) {
     const list = flags(s, c, defaultRwy(s, c)).filter((f) => f.sev === 'bad' || f.sev === 'warn').sort((a, b) => (a.sev === 'bad' ? 0 : 1) - (b.sev === 'bad' ? 0 : 1));
     clear(ui.alerts);
     const max = window.innerWidth < 640 ? 2 : 3;
-    ui.alerts.append(...list.slice(0, max).map((f) => h('div', { class: `wk-alert ${f.sev}`, role: 'alert' }, h('i', {}, '!'), h('div', {}, h('b', {}, f.text), f.why ? h('small', {}, f.why) : null))));
+    ui.alerts.append(...list.slice(0, max).map((f) => h('div', { class: `wk-alert ${f.sev}`, role: 'alert' }, statusIcon(f.sev === 'bad' ? 'stop' : 'warn', 20), h('div', {}, h('b', {}, f.text), f.why ? h('small', {}, f.why) : null))));
     if (list.length > max) ui.alerts.append(h('div', { class: 'wk-more' }, T(`+${list.length - max} más en Avisos`, `+${list.length - max} more in Warnings`)));
     bg.dataset.sev = list.some((f) => f.sev === 'bad') ? 'bad' : list.length ? 'warn' : '';
     schedScene();
