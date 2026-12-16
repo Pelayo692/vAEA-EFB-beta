@@ -24,6 +24,7 @@ const DEFAULTS = {
     dismissedOfp: 0,        // plan de SimBrief (fecha de generación) que el piloto ha quitado: no se vuelve a cargar solo
     mapNight: true,
     netLayers: { atc: false, app: false, ctr: false, pilots: false }, // red online (VATSIM) que se ve en el mapa
+    logbookAnim: true,      // giro de letras y de páginas en el Logbook
     alertSounds: false,     // tonos de aviso (atención y actúa ya)
     streamer: false,        // modo streamer: oculta el nombre del piloto en pantalla
     flightView: 'widgets',   // widgets | classic (página Flight)

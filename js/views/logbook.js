@@ -10,6 +10,7 @@ import { summarize, demoFlights, buildPassport, gcNm, BUTTER, SOFT } from '../lo
 import { countryName } from '../countries.js';
 import { flightMap } from './logbook-map.js';
 import { flapRow, flapIn, COLS } from '../flapboard.js';
+import { themeOf } from '../passport-themes.js';
 import { shownName, shownId } from '../streamer.js';
 
 const T = (es, en) => (lang === 'en' ? en : es);
@@ -22,7 +23,7 @@ const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const CLS_NAME = { butter: () => T('Mantequilla', 'Butter'), good: () => T('Suave', 'Smooth'), ok: () => T('Normal', 'Normal'), hard: () => T('Dura', 'Hard') };
 const EARTH_KM = 40075, MOON_KM = 384400;
 
-let tabSel = 'resumen';
+let tabSel = 'vuelos';
 let cache = null;   // { demo, at, flights }
 let maps = [];
 const killMaps = () => { maps.forEach((m) => m.destroy()); maps = []; };
@@ -318,9 +319,9 @@ function flightsTab(D, st, redraw) {
 const INKS = ['#2f7de0', '#e04848', '#8b5cf0', '#12a87d', '#e68a10', '#d63f9d', '#0fa3b4'];
 const hash = (s) => { let x = 2166136261; for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } return x >>> 0; };
 const SLOTS = {
-  1: [{ x: 50, y: 52, s: 58, r: -5 }],
-  2: [{ x: 38, y: 34, s: 46, r: -8 }, { x: 62, y: 70, s: 46, r: 6 }],
-  3: [{ x: 33, y: 29, s: 37, r: -7 }, { x: 67, y: 52, s: 37, r: 5 }, { x: 36, y: 76, s: 37, r: -3 }],
+  1: [{ x: 50, y: 58, s: 54, r: -5 }],
+  2: [{ x: 38, y: 42, s: 42, r: -8 }, { x: 62, y: 74, s: 42, r: 6 }],
+  3: [{ x: 33, y: 38, s: 34, r: -7 }, { x: 67, y: 57, s: 34, r: 5 }, { x: 36, y: 79, s: 34, r: -3 }],
 };
 
 function stampSvg(code, name, dateTxt, ink) {
@@ -379,22 +380,70 @@ function passportTab(D, st, ctx) {
 
   // ── Libro ──
   const host = h('div', { class: 'lb-book-host' });
+  const COVER = { cover: true };
+  const allPages = (per) => (per === 2 ? [null, COVER, ...P.pages] : [COVER, ...P.pages]);
+  const coverPage = (side) => h('article', { class: `lb-page lb-cover cvp${side ? ` ${side}` : ''}`, 'aria-label': T('Portada', 'Cover') },
+    h('b', { class: 'cv-c' }, 'VIRTUAL AIR EUROPA'), emblem(), h('em', {}, T('PASAPORTE DE PILOTO', 'PILOT PASSPORT')),
+    h('small', {}, shownName(pilot?.name, '') ? shownName(pilot.name).toUpperCase() : ''), h('i', { class: 'cv-fan' }, T('Documento de fantasía · no oficial', 'Fantasy document · not official')));
+  const flagEl = (th2) => { const el = h('span', { class: 'pp-flag', 'aria-hidden': 'true' }); el.innerHTML = th2.flag; return el; };
   function pageEl(p, side, dir) {
     if (!p) return h('article', { class: `lb-page ${side} blank` }, h('span', { class: 'lb-blank' }, T('Página en blanco', 'Blank page')));
-    return h('article', { class: `lb-page ${side}${dir ? ` turn-${dir}` : ''}`, 'aria-label': `${countryName(p.country, loc)} · ${p.n}` },
-      h('header', {}, h('i', {}, p.country), h('b', {}, countryName(p.country, loc).toUpperCase()), h('small', {}, p.parts > 1 ? `${p.part}/${p.parts}` : '')),
-      h('div', { class: 'lb-slots' }, p.stamps.map((s, i) => {
-        const slot = SLOTS[p.stamps.length][i], hs = hash(s.icao);
+    if (p.cover) return coverPage(side === 'r' ? 'r2' : '');
+    const th2 = themeOf(p.country), name = countryName(p.country, loc);
+    const head = th2
+      ? h('header', { class: 'pp-h' }, h('span', { class: 'pp-band' }), flagEl(th2), h('b', { class: 'pp-n' }, name.toUpperCase()), h('small', { class: 'pp-o' }, lang === 'en' ? th2.en : th2.es), p.parts > 1 ? h('em', { class: 'pp-p' }, `${p.part}/${p.parts}`) : null)
+      : h('header', {}, h('i', {}, p.country), h('b', {}, name.toUpperCase()), h('small', {}, p.parts > 1 ? `${p.part}/${p.parts}` : ''));
+    return h('article', { class: `lb-page ${side}${dir ? ` turn-${dir}` : ''}${th2 ? ' themed' : ''}`, style: th2 ? `--pp:${th2.paper};--pi:${th2.ink};--pt:${th2.tx};--pb:${th2.band}` : null, 'aria-label': `${name} · ${p.n}` },
+      head,
+      h('div', { class: 'lb-slots' }, p.stamps.map((st2, i) => {
+        const slot = SLOTS[p.stamps.length][i], hs = hash(st2.icao);
         const x = slot.x + (hs % 7) - 3, y = slot.y + ((hs >> 4) % 5) - 2, r = slot.r + ((hs >> 8) % 7) - 3;
-        return h('button', { type: 'button', class: `lb-pstamp${st.pick === s.icao ? ' sel' : ''}`, 'data-icao': s.icao, style: `left:${x}%;top:${y}%;--s:${slot.s}%;--rot:${r}deg`, 'aria-label': `${city(s.icao)}, ${dShort.format(s.first)}`, onClick: () => show(st.pick === s.icao ? null : s.icao) },
-          stampSvg(iata(s.icao), city(s.icao).replace(/\s*\(.*\)/, ''), dShort.format(s.first), INKS[hash(s.icao) % INKS.length]),
-          s.touches > 1 ? h('span', { class: 'lb-x' }, `×${s.touches}`) : null);
+        return h('button', { type: 'button', class: `lb-pstamp${st.pick === st2.icao ? ' sel' : ''}`, 'data-icao': st2.icao, style: `left:${x}%;top:${y}%;--s:${slot.s}%;--rot:${r}deg`, 'aria-label': `${city(st2.icao)}, ${dShort.format(st2.first)}`, onClick: () => show(st.pick === st2.icao ? null : st2.icao) },
+          stampSvg(iata(st2.icao), city(st2.icao).replace(/\s*\(.*\)/, ''), dShort.format(st2.first), th2 ? th2.ink : INKS[hash(st2.icao) % INKS.length]),
+          st2.touches > 1 ? h('span', { class: 'lb-x' }, `×${st2.touches}`) : null);
       })),
-      h('footer', {}, String(p.n).padStart(3, '0')));
+      h('footer', {}, `${String(p.n).padStart(3, '0')} · ${T('fantasía', 'fantasy')}`));
+  }
+  // Una página: un libro de hojas apiladas que se pasan arrastrando con el dedo o el ratón (en pantalla ancha, doble página con botones).
+  function drawStack() {
+    clear(host);
+    const pages = allPages(1), last = pages.length - 1, anim = ctx.store.get().settings.logbookAnim !== false;
+    st.page = Math.max(0, Math.min(st.page, last));
+    let cur = st.page;
+    const book = h('div', { class: 'lb-book lb-stack', tabindex: 0, 'data-nodrag': '', 'aria-label': T('Pasaporte', 'Passport') });
+    const els = pages.map((p, i) => { const el = pageEl(p, 'r', ''); el.classList.add('sp'); el.style.zIndex = pages.length - i; book.append(el); return el; });
+    const lab = h('span', {}), prev = h('button', { type: 'button', class: 'lb-fbtn', 'aria-label': T('Página anterior', 'Previous page') }, icon('chev', 20)), next = h('button', { type: 'button', class: 'lb-fbtn next', 'aria-label': T('Página siguiente', 'Next page') }, icon('chev', 20));
+    const paint = () => {
+      st.page = cur;
+      els.forEach((el, i) => { el.classList.remove('drag'); el.classList.toggle('flat', !anim); el.style.transform = i < cur ? 'rotateY(-180deg)' : 'none'; el.style.pointerEvents = i === cur || i === cur - 1 ? 'auto' : 'none'; el.style.visibility = i < cur - 1 ? 'hidden' : ''; });
+      lab.textContent = cur === 0 ? T('Portada', 'Cover') : T(`Página ${cur} de ${last}`, `Page ${cur} of ${last}`);
+      prev.disabled = cur <= 0; next.disabled = cur >= last;
+    };
+    prev.onclick = () => { if (cur > 0) { cur--; paint(); } }; next.onclick = () => { if (cur < last) { cur++; paint(); } };
+    let sx = 0, tgt = null, w = 320;
+    const ang = (dx) => (tgt === cur ? Math.max(-180, Math.min(0, (dx / w) * 180)) : Math.max(-180, Math.min(0, -180 + (dx / w) * 180)));
+    book.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.lb-pstamp')) return;
+      const el = e.target.closest('.sp'), i = els.indexOf(el);
+      if (i !== cur && i !== cur - 1) return;
+      tgt = i; sx = e.clientX; w = book.offsetWidth; el.classList.add('drag'); try { el.setPointerCapture(e.pointerId); } catch { /* sin captura */ }
+    });
+    book.addEventListener('pointermove', (e) => { if (tgt !== null) els[tgt].style.transform = `rotateY(${ang(e.clientX - sx)}deg)`; });
+    const end = (e) => {
+      if (tgt === null) return; const dx = e.clientX - sx;
+      if (tgt === cur && dx < -w * 0.18 && cur < last) cur++; else if (tgt === cur - 1 && dx > w * 0.18) cur--;
+      tgt = null; paint();
+    };
+    book.addEventListener('pointerup', end); book.addEventListener('pointercancel', end);
+    book.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight' && cur < last) { cur++; paint(); } else if (e.key === 'ArrowLeft' && cur > 0) { cur--; paint(); } });
+    paint();
+    host.append(book, h('div', { class: 'lb-flip' }, prev, lab, next));
   }
   function drawBook(dir) {
     clear(host);
-    const per = wide() ? 2 : 1, pages = P.pages;
+    const per = wide() ? 2 : 1;
+    if (per === 1) return drawStack();
+    const pages = allPages(2);
     const last = Math.max(0, pages.length - 1);
     st.page = Math.max(0, Math.min(st.page, last));
     if (per === 2) st.page -= st.page % 2;
@@ -418,9 +467,6 @@ function passportTab(D, st, ctx) {
   mq.addEventListener?.('change', onMq);
   ctx.cleanup.push(() => mq.removeEventListener?.('change', onMq));
 
-  // ── Portada ──
-  const cover = h('div', { class: 'lb-cover', 'aria-hidden': 'true' },
-    h('b', { class: 'cv-c' }, homeName.toUpperCase()), emblem(), h('em', {}, T('PASAPORTE DE VUELO', 'FLIGHT PASSPORT')), h('small', {}, 'Virtual Air Europa'));
   const pct = S.vaTotal ? S.vaVisited / S.vaTotal : 0;
   const info = h('div', { class: 'lb-pass-info' },
     h('div', { class: 'lb-pass-n' }, h('b', {}, S.vaVisited), h('span', {}, `/ ${S.vaTotal}`), h('small', {}, T('destinos sellados', 'destinations stamped'))),
@@ -433,7 +479,7 @@ function passportTab(D, st, ctx) {
     ring(pct, `${Math.round(pct * 100)}%`, T('Completado', 'Completed'), '', 'gold'));
 
   // ── Índice por países ──
-  const jump = (c) => { const i = P.pages.findIndex((p) => p.country === c.code); if (i >= 0) { const dir = i > st.page ? 'next' : 'prev'; st.page = i; drawBook(dir); host.scrollIntoView({ block: 'center', behavior: reduce() ? 'auto' : 'smooth' }); } };
+  const jump = (c) => { const i = allPages(wide() ? 2 : 1).findIndex((p) => p && p.country === c.code); if (i >= 0) { const dir = i > st.page ? 'next' : 'prev'; st.page = i; drawBook(dir); host.scrollIntoView({ block: 'center', behavior: reduce() ? 'auto' : 'smooth' }); } };
   const index = h('div', { class: 'lb-countries' }, P.countries.filter((c) => c.all.length).map((c) => {
     const n = c.seen.length;
     return h('article', { class: `lb-ctry${n ? '' : ' none'}${n === c.all.length ? ' done' : ''}${c.all.length > 5 ? ' wide' : ''}` },
@@ -443,7 +489,7 @@ function passportTab(D, st, ctx) {
   }));
 
   drawBook('');
-  const out = h('div', {}, h('div', { class: 'lb-pass-top' }, cover, info), host, inspector, h('h2', { class: 'lb-h2' }, T('Países', 'Countries')), index);
+  const out = h('div', {}, h('div', { class: 'lb-pass-top one' }, info), host, inspector, h('h2', { class: 'lb-h2' }, T('Países', 'Countries')), index);
   if (st.pick) requestAnimationFrame(() => show(st.pick));
   return out;
 }
@@ -456,7 +502,7 @@ export function mount(root, ctx) {
   let D = null, alive = true, loadErr = '';
   const body = h('div', { class: 'lb-body' });
   const tabsEl = h('div', { class: 'lb-tabs', role: 'tablist' });
-  const TABS = [['resumen', T('Resumen', 'Summary')], ['vuelos', T('Vuelos', 'Flights')], ['pasaporte', T('Pasaporte', 'Passport')]];
+  const TABS = [['vuelos', T('Vuelos', 'Flights')], ['resumen', T('Resumen', 'Summary')], ['pasaporte', T('Pasaporte', 'Passport')]];
   const lctx = { ...ctx, cleanup: [] };
   const ink = svg('svg', { width: 0, height: 0, style: 'position:absolute', 'aria-hidden': 'true' },
     svg('filter', { id: 'lb-ink', x: '-5%', y: '-5%', width: '110%', height: '110%' },

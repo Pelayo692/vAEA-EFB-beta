@@ -2861,3 +2861,25 @@ body:has(.fwd-ghost) { cursor: grabbing; user-select: none; }
 .fl.s .fc { height: calc(var(--cw) * 1.3); font-size: calc(var(--cw) * .9); line-height: calc(var(--cw) * 1.3); }
 .fc.sp { background: transparent; }
 .fc.nw { color: #4fe3cf; } .fc.bs { color: #c9a7ff; } .fc.kg { color: #7fe08a; } .fc.ko { color: #e8e8e8; } .fc.kh { color: #ff6b5e; }
+
+/* Pasaporte: portada dentro del libro, páginas con el tema de cada país y hojas que se arrastran */
+.lb-pass-top.one { grid-template-columns: minmax(0, 1fr); }
+.lb-stack { display: block; position: relative; aspect-ratio: 5 / 7; max-width: 380px; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.lb-stack .lb-page.sp { position: absolute; inset: 0; aspect-ratio: auto; border-radius: 6px 14px 14px 6px; transform-origin: left center; backface-visibility: hidden; -webkit-backface-visibility: hidden; transition: transform .45s cubic-bezier(.3, .7, .2, 1); cursor: grab; }
+.lb-stack .lb-page.sp.drag { transition: none; cursor: grabbing; }
+.lb-stack .lb-page.sp.flat { transition: none; }
+.lb-page.lb-cover { width: auto; padding: 26px 16px 20px; display: grid; justify-items: center; align-content: space-between; text-align: center; color: #e9c46a; background: radial-gradient(130% 90% at 30% 0%, #22379a, #0d1850 55%, #070d2b); border-radius: 6px 16px 16px 6px; }
+.lb-page.lb-cover .cv-c { font-size: 14px; letter-spacing: .24em; text-indent: .24em; }
+.lb-page.lb-cover small { min-height: 1em; font-size: 12px; letter-spacing: .16em; }
+.lb-page.lb-cover .cv-fan { font-style: normal; font-size: 10.5px; letter-spacing: .08em; opacity: .75; }
+.lb-book.two .lb-page.cvp { transform-origin: left center; border-radius: 0 16px 16px 0; }
+.lb-page.themed { color: var(--pt); background: var(--pp); }
+.lb-page.themed header.pp-h { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 30px 16px 0; text-align: center; }
+.lb-page.themed header.pp-h::after { display: none; }
+.pp-band { position: absolute; left: 0; right: 0; top: 0; height: 16px; background: var(--pb); box-shadow: 0 1px 0 rgba(0, 0, 0, .12); }
+.pp-flag { display: block; width: 78px; height: 52px; border-radius: 3px; overflow: hidden; box-shadow: 0 0 0 .5px rgba(0, 0, 0, .3), 0 3px 8px rgba(0, 0, 0, .22); margin-bottom: 4px; }
+.pp-flag svg { display: block; width: 100%; height: 100%; }
+.lb-page.themed header .pp-n { font-size: 16px; letter-spacing: .2em; text-indent: .2em; }
+.pp-o { font-size: 11px; line-height: 1.25; opacity: .75; max-width: 88%; }
+.pp-p { position: absolute; right: 14px; top: 26px; font-style: normal; font-size: 11px; opacity: .6; }
+.lb-page.themed .lb-pstamp { mix-blend-mode: multiply; }

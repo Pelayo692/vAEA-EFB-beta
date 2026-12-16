@@ -1,6 +1,7 @@
 // Panel de vuelos con letras que giran, como un cartel de salidas. Cada letra es una tablilla (.fc); el giro solo se anima una vez
 // al abrir la pestaña y solo en las primeras filas, para no gastar FPS en el iPad del avión.
 import { h } from './util.js';
+import { store } from './store.js';
 
 export const COLS = { wide: 32, narrow: 25 };
 const SEQ = ' ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-.>';
@@ -47,7 +48,7 @@ export function flapRow(f, o, mode) {
 
 /** Gira las letras de las primeras filas, una sola vez por sesión y sin animaciones si el simulador o el piloto las desactivan. */
 export function flapIn(board, maxRows = 12) {
-  if (played || document.documentElement.classList.contains('in-sim') || document.querySelector('.in-sim')
+  if (played || store.get().settings.logbookAnim === false || document.documentElement.classList.contains('in-sim') || document.querySelector('.in-sim')
     || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
   played = true;
   [...board.querySelectorAll('.fb-row')].slice(0, maxRows).forEach((row, r) => {

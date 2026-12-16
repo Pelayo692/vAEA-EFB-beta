@@ -9,7 +9,7 @@ import { getWallpaper, importWallpaper, onWallpaper } from './wallpaper.js';
 import { getAvatar, importAvatar, onAvatar } from './avatar.js';
 
 const META = 'efb.syncMeta';
-export const SYNCED_SETTINGS = ['lang', 'theme', 'weight', 'pressure', 'simbriefUser', 'landingN', 'mapFollow', 'mapNight', 'flightView', 'flightWidgets', 'alertSounds'];
+export const SYNCED_SETTINGS = ['lang', 'theme', 'weight', 'pressure', 'simbriefUser', 'landingN', 'mapFollow', 'mapNight', 'flightView', 'flightWidgets', 'alertSounds', 'logbookAnim'];
 
 const readMeta = () => { try { return JSON.parse(localStorage.getItem(META) || '{}'); } catch { return {}; } };
 const writeMeta = (m) => { try { localStorage.setItem(META, JSON.stringify(m)); } catch { /* sin almacenamiento */ } };
