@@ -9,6 +9,8 @@
  */
 export const SECTIONS = [
   { key: 'fuel', es: 'Combustible', en: 'Fuel' },
+  { key: 'times', es: 'Times', en: 'Times' },
+  { key: 'weights', es: 'Weights', en: 'Weights' },
   { key: 'route', es: 'Routing', en: 'Routing' },
   { key: 'log', es: 'Flight log', en: 'Flight log' },
   { key: 'notam', es: 'NOTAMs', en: 'NOTAMs' },
@@ -34,6 +36,20 @@ function fuel(pages) {
   if (!best) return null;
   return pos(best.p, firstItem(best.p, /^(PLAN(NED)?\s+)?FUEL\b/) || firstItem(best.p, /FUEL/, 40));
 }
+
+/** Busca una sección por su cabecera; si no la hay, por la página que reúne más de las palabras típicas de su tabla. */
+function byWords(pages, head, words, need) {
+  for (const p of pages) { const it = firstItem(p, head, 40); if (it) return pos(p, it); }
+  let best = null;
+  for (const p of pages) {
+    const t = text(p), n = words.filter((re) => re.test(t)).length;
+    if (n >= need && (!best || n > best.n)) best = { p, n };
+  }
+  if (!best) return null;
+  return pos(best.p, best.p.items.find((i) => i.s.length <= 30 && words.some((re) => re.test(norm(i.s)))));
+}
+const times = (pages) => byWords(pages, /^(ESTIMATED |SCHEDULED |FLIGHT )?TIMES?$/, [/\bSCHED(ULED)?\b/, /\bEST(IMATED)?\b/, /\bETE\b/, /\bOFF\b/, /\bOUT\b/, /\bBLOCK\b/, /\bTAKEOFF\b/], 4);
+const weights = (pages) => byWords(pages, /^(ESTIMATED |PLANNED )?WEIGHTS?$/, [/\bZFW\b/, /\bTOW\b|\bTOGW\b/, /\bLDW\b|\bLAW\b/, /\bPAYLOAD\b/, /\bPAX\b/, /\bCARGO\b/, /\bMAX\b/], 4);
 
 /** Routing: la ruta escrita (aerovías y puntos). Primero por la propia ruta del plan; si no, por la cabecera ROUTE / ROUTING. */
 function routing(pages, routeStr) {
@@ -148,7 +164,7 @@ export function findSections(pages, hints = {}) {
   if (!pages?.length) return [];
   const route = routing(pages, hints.route);
   const found = {
-    fuel: fuel(pages), route, log: flightLog(pages, hints.idents, route?.page), notam: notam(pages, hints.notamIds), wx: weather(pages, hints.wx), maps: maps(pages),
+    fuel: fuel(pages), times: times(pages), weights: weights(pages), route, log: flightLog(pages, hints.idents, route?.page), notam: notam(pages, hints.notamIds), wx: weather(pages, hints.wx), maps: maps(pages),
   };
   return SECTIONS.map((s) => (found[s.key] ? { key: s.key, ...found[s.key] } : null)).filter(Boolean)
     .sort((a, b) => a.page - b.page || a.y - b.y);

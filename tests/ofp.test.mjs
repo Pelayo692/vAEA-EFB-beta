@@ -71,9 +71,21 @@ test('OFP: los mapas son el tramo final de páginas con imagen y poco texto', ()
 });
 
 test('OFP: nombres de las secciones', () => {
-  assert.deepEqual(SECTIONS.map((s) => s.key), ['fuel', 'route', 'log', 'notam', 'wx', 'maps']);
+  assert.deepEqual(SECTIONS.map((s) => s.key), ['fuel', 'times', 'weights', 'route', 'log', 'notam', 'wx', 'maps']);
   assert.equal(SECTIONS.find((s) => s.key === 'route').en, 'Routing');
   assert.equal(SECTIONS.find((s) => s.key === 'log').en, 'Flight log');
   assert.equal(SECTIONS.find((s) => s.key === 'wx').es, 'Weather');
   for (const s of SECTIONS) assert.ok(s.es && s.en);
+});
+
+test('OFP: Times y Weights, por su cabecera o por las palabras de su tabla', () => {
+  const d = [
+    page(1, [['MAV1234'], ['ESTIMATED TIMES', 0.15], ['SCHED OUT 1000Z'], ['EST OFF 1015Z'], ['WEIGHTS', 0.5], ['ZFW 61000'], ['TOW 70000']]),
+    page(2, [['otra cosa']]),
+  ];
+  const s = findSections(d, {});
+  assert.deepEqual(keys(s), [['times', 1], ['weights', 1]]);
+  assert.ok(Math.abs(s.find((x) => x.key === 'weights').y - 0.488) < 0.01);
+  const d2 = [page(1, [['x']]), page(2, [['SCHED', 0.1], ['EST', 0.12], ['OFF', 0.14], ['OUT', 0.16], ['ETE', 0.18]]), page(3, [['ZFW', 0.1], ['TOW', 0.12], ['LDW', 0.14], ['PAYLOAD', 0.16], ['MAX', 0.18]])];
+  assert.deepEqual(keys(findSections(d2, {})), [['times', 2], ['weights', 3]]);
 });
