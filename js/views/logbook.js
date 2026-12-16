@@ -23,7 +23,7 @@ const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const CLS_NAME = { butter: () => T('Mantequilla', 'Butter'), good: () => T('Suave', 'Smooth'), ok: () => T('Normal', 'Normal'), hard: () => T('Dura', 'Hard') };
 const EARTH_KM = 40075, MOON_KM = 384400;
 
-let tabSel = 'vuelos';
+let tabSel = 'resumen';
 let cache = null;   // { demo, at, flights }
 let maps = [];
 const killMaps = () => { maps.forEach((m) => m.destroy()); maps = []; };
@@ -381,7 +381,7 @@ function passportTab(D, st, ctx) {
   // ── Libro ──
   const host = h('div', { class: 'lb-book-host' });
   const COVER = { cover: true };
-  const allPages = (per) => (per === 2 ? [null, COVER, ...P.pages] : [COVER, ...P.pages]);
+  const allPages = () => [COVER, ...P.pages];
   const coverPage = (side) => h('article', { class: `lb-page lb-cover cvp${side ? ` ${side}` : ''}`, 'aria-label': T('Portada', 'Cover') },
     h('b', { class: 'cv-c' }, 'VIRTUAL AIR EUROPA'), coverCrest(), h('em', {}, T('PASAPORTE DE PILOTO', 'PILOT PASSPORT')),
     h('small', {}, shownName(pilot?.name, '') ? shownName(pilot.name).toUpperCase() : ''), h('i', { class: 'cv-fan' }, T('Documento de fantasía · no oficial', 'Fantasy document · not official')));
@@ -445,16 +445,18 @@ function passportTab(D, st, ctx) {
     clear(host);
     const per = wide() ? 2 : 1;
     if (per === 1) return drawStack();
-    const pages = allPages(2);
+    const pages = allPages();
     const last = Math.max(0, pages.length - 1);
     st.page = Math.max(0, Math.min(st.page, last));
-    if (per === 2) st.page -= st.page % 2;
-    const ps = per === 2 ? [pages[st.page], pages[st.page + 1]] : [pages[st.page]];
-    const book = h('div', { class: `lb-book${per === 2 ? ' two' : ''}`, tabindex: 0, 'aria-label': T('Pasaporte', 'Passport') },
-      per === 2 ? [pageEl(ps[0], 'l', dir === 'prev' ? 'prev' : ''), pageEl(ps[1], 'r', dir === 'next' ? 'next' : '')] : pageEl(ps[0], 'r', dir));
-    const can = { prev: st.page > 0, next: st.page + per <= last };
-    const label = !pages.length ? T('Sin sellos todavía', 'No stamps yet') : per === 2 ? T(`Páginas ${st.page + 1}–${Math.min(st.page + 2, pages.length)} de ${pages.length}`, `Pages ${st.page + 1}–${Math.min(st.page + 2, pages.length)} of ${pages.length}`) : T(`Página ${st.page + 1} de ${pages.length}`, `Page ${st.page + 1} of ${pages.length}`);
-    const flip = (d) => { st.page += d * per; drawBook(d > 0 ? 'next' : 'prev'); };
+    // En doble página la portada va sola; después las hojas se ven de dos en dos (1-2, 3-4…).
+    if (st.page > 0 && st.page % 2 === 0) st.page -= 1;
+    const solo = st.page === 0;
+    const ps = solo ? [pages[0]] : [pages[st.page], pages[st.page + 1]];
+    const book = h('div', { class: `lb-book${solo ? '' : ' two'}`, tabindex: 0, 'aria-label': T('Pasaporte', 'Passport') },
+      solo ? pageEl(ps[0], 'r', dir) : [pageEl(ps[0], 'l', dir === 'prev' ? 'prev' : ''), pageEl(ps[1], 'r', dir === 'next' ? 'next' : '')]);
+    const can = { prev: st.page > 0, next: st.page < last };
+    const label = solo ? T('Portada', 'Cover') : T(`Páginas ${st.page}–${Math.min(st.page + 1, last)} de ${last}`, `Pages ${st.page}–${Math.min(st.page + 1, last)} of ${last}`);
+    const flip = (d) => { st.page = d > 0 ? (st.page === 0 ? 1 : st.page + 2) : (st.page <= 1 ? 0 : st.page - 2); drawBook(d > 0 ? 'next' : 'prev'); };
     book.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight' && can.next) flip(1); else if (e.key === 'ArrowLeft' && can.prev) flip(-1); });
     let sx = null;
     book.addEventListener('pointerdown', (e) => { sx = e.clientX; });
@@ -481,7 +483,7 @@ function passportTab(D, st, ctx) {
     ring(pct, `${Math.round(pct * 100)}%`, T('Completado', 'Completed'), '', 'gold'));
 
   // ── Índice por países ──
-  const jump = (c) => { const i = allPages(wide() ? 2 : 1).findIndex((p) => p && p.country === c.code); if (i >= 0) { const dir = i > st.page ? 'next' : 'prev'; st.page = i; drawBook(dir); host.scrollIntoView({ block: 'center', behavior: reduce() ? 'auto' : 'smooth' }); } };
+  const jump = (c) => { const i = allPages().findIndex((p) => p && p.country === c.code); if (i >= 0) { const dir = i > st.page ? 'next' : 'prev'; st.page = i; drawBook(dir); host.scrollIntoView({ block: 'center', behavior: reduce() ? 'auto' : 'smooth' }); } };
   const index = h('div', { class: 'lb-countries' }, P.countries.filter((c) => c.all.length).map((c) => {
     const n = c.seen.length;
     return h('article', { class: `lb-ctry${n ? '' : ' none'}${n === c.all.length ? ' done' : ''}${c.all.length > 5 ? ' wide' : ''}` },
@@ -504,7 +506,7 @@ export function mount(root, ctx) {
   let D = null, alive = true, loadErr = '';
   const body = h('div', { class: 'lb-body' });
   const tabsEl = h('div', { class: 'lb-tabs', role: 'tablist' });
-  const TABS = [['vuelos', T('Vuelos', 'Flights')], ['resumen', T('Resumen', 'Summary')], ['pasaporte', T('Pasaporte', 'Passport')]];
+  const TABS = [['resumen', T('Resumen', 'Summary')], ['vuelos', T('Vuelos', 'Flights')], ['pasaporte', T('Pasaporte', 'Passport')]];
   const lctx = { ...ctx, cleanup: [] };
   const ink = svg('svg', { width: 0, height: 0, style: 'position:absolute', 'aria-hidden': 'true' },
     svg('filter', { id: 'lb-ink', x: '-5%', y: '-5%', width: '110%', height: '110%' },
