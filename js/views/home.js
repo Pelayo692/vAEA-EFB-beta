@@ -70,11 +70,12 @@ export function mount(root, ctx) {
       // Dejar pulsado un icono un segundo entra en el modo editar
       el.addEventListener('pointerdown', (e) => {
         if (e.button > 0) return;
-        const x0 = e.clientX, y0 = e.clientY;
+        const x0 = e.clientX, y0 = e.clientY, id = e.pointerId;
         const tm = setTimeout(() => { held = true; stop(); navigator.vibrate?.(30); editing = true; paintSide(); setTimeout(() => { held = false; }, 500); }, 800);
-        const mv = (ev) => { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 12) stop(); };
-        function stop() { clearTimeout(tm); el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', stop); el.removeEventListener('pointercancel', stop); el.removeEventListener('pointerleave', stop); }
-        el.addEventListener('pointermove', mv); el.addEventListener('pointerup', stop); el.addEventListener('pointercancel', stop); el.addEventListener('pointerleave', stop);
+        const mv = (ev) => { if (ev.pointerId === id && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 24) stop(); };
+        const end = (ev) => { if (ev.pointerId === id) stop(); };
+        function stop() { clearTimeout(tm); removeEventListener('pointermove', mv, true); removeEventListener('pointerup', end, true); removeEventListener('pointercancel', end, true); }
+        addEventListener('pointermove', mv, true); addEventListener('pointerup', end, true); addEventListener('pointercancel', end, true);
       });
       el.addEventListener('click', (e) => { if (held) { e.preventDefault(); held = false; } });
       el.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -82,32 +83,37 @@ export function mount(root, ctx) {
     return el;
   };
   let held = false;
+  // Arrastrar para reordenar: como en Flight, con una copia que sigue al puntero y el hueco del icono que se mueve.
+  // Los eventos van a la ventana (no al icono): en el iPad del simulador el puntero se sale del icono con facilidad.
   function startDrag(e, el) {
-    let x0 = e.clientX, y0 = e.clientY, on = false;
+    const id = e.pointerId, x0 = e.clientX, y0 = e.clientY;
+    let on = false, ghost = null, dx = 0, dy = 0;
     const mv = (ev) => {
-      const dx = ev.clientX - x0, dy = ev.clientY - y0;
-      if (!on && Math.hypot(dx, dy) < 8) return;
-      if (!on) { on = true; el.classList.add('drag'); el.setPointerCapture?.(e.pointerId); }
-      el.style.transform = `translate(${dx}px, ${dy}px) scale(1.08)`;
-      const t = [...side.querySelectorAll('.app-icon:not(.drag)')].find((i) => { const r = i.getBoundingClientRect(); return ev.clientX > r.left && ev.clientX < r.right && ev.clientY > r.top && ev.clientY < r.bottom; });
+      if (ev.pointerId !== id) return;
+      if (!on) {
+        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 8) return;
+        on = true;
+        const r = el.getBoundingClientRect(); dx = x0 - r.left; dy = y0 - r.top;
+        ghost = el.cloneNode(true); ghost.classList.add('hm-ghost');
+        Object.assign(ghost.style, { width: `${r.width}px`, height: `${r.height}px`, left: `${r.left}px`, top: `${r.top}px` });
+        document.body.append(ghost); el.classList.add('hm-hole'); navigator.vibrate?.(15);
+      }
+      ghost.style.left = `${ev.clientX - dx}px`; ghost.style.top = `${ev.clientY - dy}px`;
+      const t = [...side.querySelectorAll('.app-icon:not(.hm-hole)')].find((i) => { const r = i.getBoundingClientRect(); return ev.clientX > r.left && ev.clientX < r.right && ev.clientY > r.top && ev.clientY < r.bottom; });
       if (!t) return;
       const kids = [...side.querySelectorAll('.app-icon')];
-      el.style.transform = '';
-      const r1 = el.getBoundingClientRect();
       if (kids.indexOf(t) > kids.indexOf(el)) t.after(el); else t.before(el);
-      const r2 = el.getBoundingClientRect();
-      x0 += r2.left - r1.left; y0 += r2.top - r1.top;
-      el.style.transform = `translate(${ev.clientX - x0}px, ${ev.clientY - y0}px) scale(1.08)`;
     };
-    const up = () => {
-      el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
+    const up = (ev) => {
+      if (ev.pointerId !== id) return;
+      removeEventListener('pointermove', mv, true); removeEventListener('pointerup', up, true); removeEventListener('pointercancel', up, true);
+      ghost?.remove(); el.classList.remove('hm-hole');
       if (!on) return;
-      el.classList.remove('drag'); el.style.transform = '';
       const ids = [...side.querySelectorAll('.app-icon')].map((i) => i.dataset.app);
-      saveApps(ids.map((id) => APPS.find((a) => a.id === id)).filter(Boolean));
+      saveApps(ids.map((x) => APPS.find((a) => a.id === x)).filter(Boolean));
       paintSide();
     };
-    el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    addEventListener('pointermove', mv, true); addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true);
   }
   function paintSide() {
     clear(side);
