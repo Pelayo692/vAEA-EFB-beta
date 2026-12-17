@@ -3047,3 +3047,9 @@ body:has(.fwd-ghost) { cursor: grabbing; user-select: none; }
   .hc-hd { flex-wrap: wrap; row-gap: 6px; }
   .hm-side { grid-template-columns: repeat(4, 1fr); gap: 18px 6px; }
 }
+
+/* Ordenador de sobremesa: la pantalla de inicio se agranda entera (zoom) y se centra; la tableta del Zibo (1024×768) no cambia. */
+.home-status, .hm-dash { width: 100%; max-width: 1180px; margin-inline: auto; }
+@media (min-width: 1280px) and (min-height: 960px) { .home { zoom: 1.25; } }
+@media (min-width: 1536px) and (min-height: 1152px) { .home { zoom: 1.5; } }
+@media (min-width: 1900px) and (min-height: 1400px) { .home { zoom: 1.8; } }
