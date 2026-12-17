@@ -28,6 +28,7 @@ const DEFAULTS = {
     alertSounds: false,     // tonos de aviso (atención y actúa ya)
     streamer: false,        // modo streamer: oculta el nombre del piloto en pantalla
     flightView: 'widgets',   // widgets | classic (página Flight)
+    homeApps: null,          // ids de las apps de la pantalla de inicio, en orden; null = todas
     flightWidgets: null,     // [{ id, size }] pantalla de widgets del piloto; null = la de por defecto
   },
   flight: null,             // vuelo actual normalizado (ver vamsys.js / simbrief.js)

@@ -75,6 +75,18 @@ export function buildLoadsheet({ flight = null, board = {}, weightKg = null, fue
   };
 }
 
+/** CG en %MAC sin combustible (ZFW): se quita el momento de los depósitos del CG actual. Sin datos de depósitos no se inventa: null. */
+export function zfwCg({ cgMac = null, cgZ = null, tanks = null, weightKg = null, fuelKg = null } = {}) {
+  const cg = num(cgMac), z = num(cgZ), gross = num(weightKg), fuel = num(fuelKg);
+  if (cg == null || z == null || gross == null || fuel == null || gross - fuel < 1000) return null;
+  if (!Array.isArray(tanks) || tanks.length < 3 || tanks.some((t) => num(t?.z) == null || num(t?.kg) == null)) return null;
+  const tankKg = tanks.reduce((a, t) => a + Math.max(0, num(t.kg)), 0);
+  if (Math.abs(tankKg - fuel) > Math.max(150, fuel * 0.03)) return null; // los depósitos leídos no cuadran con el combustible
+  const moment = tanks.reduce((a, t) => a + Math.max(0, num(t.kg)) * num(t.z), 0);
+  const zZfw = (gross * z - moment) / (gross - tankKg);
+  return cg + ((zZfw - z) / 3.957) * 100;
+}
+
 /** Añade un mensaje a la bandeja (más reciente primero, máximo 50, sin duplicar id). */
 export function addMessage(inbox, msg) {
   const list = Array.isArray(inbox) ? inbox : [];

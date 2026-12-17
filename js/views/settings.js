@@ -2,6 +2,7 @@ import { tr } from '../i18n.js';
 import { alertTone } from '../alerts.js';
 import { CONFIG, APP_VERSION } from '../config.js';
 import { h, icon, clear, toast } from '../util.js';
+import { cropImage } from '../cropper.js';
 import { PRESETS, getWallpaper, wallpaperCss, setPreset, setImage, clearWallpaper } from '../wallpaper.js';
 import { panel, field, textInput, numInput, seg, note, kvRows, confirmDialog } from '../ui.js';
 import { telemetry } from '../telemetry.js';
@@ -38,7 +39,9 @@ export function mount(root, ctx) {
       const f = e.target.files?.[0]; e.target.value = '';
       if (!f) return;
       try {
-        const r = await setImage(f);
+        const cropped = await cropImage(f);
+        if (!cropped) { render(); return; }
+        const r = await setImage(cropped);
         toast(r.saved ? 'Fondo cambiado' : 'Fondo cambiado, pero no cabe en el almacenamiento: se perderá al cerrar la EFB', r.saved ? 'ok' : 'info');
       } catch (err) { toast(err.message, 'error'); }
       render();
@@ -48,7 +51,7 @@ export function mount(root, ctx) {
         h('div', { class: 'row' },
           h('button', { class: 'btn primary', type: 'button', onClick: () => file.click() }, icon('image', 20), 'Elegir foto'),
           wp.kind === 'image' ? h('button', { class: 'btn', type: 'button', onClick: () => { clearWallpaper(); render(); } }, 'Quitar foto') : null), file,
-        h('span', { class: 'muted' }, 'La foto se guarda solo en este dispositivo y se ajusta a la pantalla de inicio.'))),
+        h('span', { class: 'muted' }, 'Al elegir la foto podrás encuadrarla. Se guarda solo en este dispositivo.'))),
       field('Fondos de la EFB', h('div', { class: 'wp-row' }, PRESETS.map(([id, name, css]) => {
         const b = h('button', { class: 'wp-sw', type: 'button', title: name, 'aria-label': name, 'aria-pressed': String(wp.kind === 'preset' && wp.id === id), onClick: () => { setPreset(id); render(); } });
         b.style.background = css; return b;

@@ -3,7 +3,8 @@
 const KEY = 'efb.wallpaper';
 
 export const PRESETS = [
-  ['aea', 'Azul AEA', 'radial-gradient(110% 80% at 18% 0%, #3d7bf0 0%, rgba(61,123,240,0) 58%), linear-gradient(165deg, #12275a 0%, #0a1530 55%, #060c1c 100%)'],
+  ['aea', 'Azul AEA', 'radial-gradient(110% 75% at 15% 0%, #6fb0ff 0%, rgba(111,176,255,0) 60%), linear-gradient(165deg, #2c62c4 0%, #1b3f8f 55%, #132c68 100%)'],
+  ['azuloscuro', 'Azul oscuro', 'radial-gradient(110% 80% at 18% 0%, #3d7bf0 0%, rgba(61,123,240,0) 58%), linear-gradient(165deg, #12275a 0%, #0a1530 55%, #060c1c 100%)'],
   ['noche', 'Noche', 'radial-gradient(90% 60% at 80% 100%, #26407a 0%, rgba(38,64,122,0) 60%), linear-gradient(180deg, #060a16 0%, #0b1226 100%)'],
   ['amanecer', 'Amanecer', 'radial-gradient(120% 70% at 50% 100%, #ffb36b 0%, rgba(255,179,107,0) 62%), linear-gradient(180deg, #1c2f66 0%, #5b6fb0 55%, #f1a77a 100%)'],
   ['cielo', 'Cielo', 'radial-gradient(100% 70% at 20% 0%, #ffffff 0%, rgba(255,255,255,0) 55%), linear-gradient(180deg, #4f9bf0 0%, #9cc9f7 100%)'],

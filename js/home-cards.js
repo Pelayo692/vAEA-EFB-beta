@@ -1,0 +1,209 @@
+// Las cuatro tarjetas de la pantalla de inicio: Flight Info, Performance, Weather y Ground Operations.
+// Solo leen lo que la EFB ya tiene (plan, Performance guardado, METAR, plugin de Ground); lo que falta se deja en blanco, nunca se inventa.
+import { h, clear } from './util.js';
+import { lang, locale } from './i18n.js';
+import { weightOut, wUnit, fmtNum } from './fmt.js';
+import { flightKey } from './store.js';
+import { getPerfScreen, perfScreenKey } from './perfstate.js';
+import { parseMetar, coverText } from './metar.js';
+import { fetchMetars } from './wx.js';
+import { watchXPlane, sendXPlane, acarsState } from './xplane.js';
+import { boardingFinished, buildLoadsheet, zfwCg } from './acars.js';
+import { checkTakeoff } from './limits.js';
+import { loadSimbrief } from './session.js';
+
+const T = (es, en) => (lang === 'en' ? en : es);
+const DASH = '–';
+const isNum = (v) => Number.isFinite(v);
+const hhmmZ = (ms) => (ms ? `${new Date(ms).toISOString().slice(11, 16)} UTC` : DASH);
+const hm = (s) => (isNum(s) && s >= 0 ? `${String(Math.floor(s / 3600)).padStart(2, '0')}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}` : DASH);
+const CAT = { VFR: '#2fa86b', MVFR: '#3a86e0', IFR: '#d9363e', LIFR: '#9a43c9', UNK: '#6b7488' };
+
+const put = (el, ...kids) => { clear(el); for (const k of kids.flat(Infinity)) if (k !== null && k !== undefined && k !== false) el.append(k); return el; };
+const cell = (label, value, cls = '') => h('div', { class: `hc-c ${cls}` }, h('small', {}, label), h('b', {}, value));
+const num = (v, u) => [v, u ? h('u', {}, u) : null];
+
+
+export function buildCards({ store, telemetry }) {
+  const root = h('div', { class: 'hc-cards' });
+  let ptab = 'to', wtab = 0, destroyed = false;
+  const g = { xp: null, cg: null, board: null }; // estado del plugin de Ground y CG real
+  const metars = {};
+
+  // ── tarjetas vacías
+  const mk = (id, cls, title, right) => {
+    const hd = h('div', { class: 'hc-hd' }, h('span', { class: 'hc-t' }, title), right || null);
+    const bd = h('div', { class: 'hc-bd' });
+    const card = h('section', { class: `hc-card ${cls}`, 'aria-label': title }, hd, bd);
+    return { card, hd, bd, id };
+  };
+  const fi = mk('fi', 'c-f', 'Flight Info', h('a', { class: 'hc-pill', href: 'https://dispatch.simbrief.com/options/custom', target: '_blank', rel: 'noopener' }, 'SimBrief'));
+  const pf = mk('pf', 'c-p', 'Performance Calculator', null);
+  const wx = mk('wx', 'c-w', 'Weather', null);
+  const go = mk('go', 'c-g', 'Ground Operations', null);
+  root.append(fi.card, pf.card, wx.card, go.card);
+
+  const flight = () => store.get().flight;
+  const ofp = () => flight()?.ofp || null;
+  const airports = () => {
+    const f = flight(), o = ofp();
+    return [f?.dep?.icao, f?.arr?.icao, o?.alternate?.icao].filter(Boolean).map((icao, i) => ({ icao, role: ['dep', 'arr', 'alt'][i === 2 ? 2 : i], name: [o?.origin?.name, o?.destination?.name, o?.alternate?.name][i] || '' }));
+  };
+  const planMetar = (icao) => { const o = ofp(); return [o?.origin, o?.destination, o?.alternate].find((a) => a?.icao === icao)?.metar || ''; };
+
+  // ── estado de Ground: pesos reales, embarque y calzos
+  const ground = () => {
+    const s = g.xp?.online ? g.xp.state : null;
+    if (!s) return { online: false };
+    const gw = isNum(s.weight) ? s.weight : null, fuel = isNum(s.fuel?.total) ? s.fuel.total : null;
+    const b = s.board || null;
+    const finished = !!b && !b.active && (b.paxTarget > 0 || b.cargoTarget > 0) && (b.pax ?? 0) >= (b.paxTarget ?? 0) && (b.cargo ?? 0) >= (b.cargoTarget ?? 0) - 1;
+    const pct = b ? Math.round(100 * Math.min(1, b.paxTarget > 0 ? (b.pax ?? 0) / b.paxTarget : 1, b.cargoTarget > 0 ? (b.cargo ?? 0) / b.cargoTarget : 1)) : null;
+    const zfw = gw != null && fuel != null ? gw - fuel : null;
+    const a = g.cg;
+    const macGw = isNum(a?.cg) ? a.cg : null;
+    const macZfw = zfwCg({ cgMac: a?.cg, cgZ: a?.cgZ, tanks: a?.tanks, weightKg: gw, fuelKg: fuel });
+    let towKg = null, towCg = null, lim = null;
+    if (finished && gw != null && fuel != null) {
+      const ls = buildLoadsheet({ flight: flight(), board: b, weightKg: gw, fuelKg: fuel, cgMac: a?.cg, cgZ: a?.cgZ, tanks: a?.tanks });
+      towKg = ls.towKg; towCg = ls.towCg;
+      lim = checkTakeoff({ wKg: towKg, cg: towCg });
+    }
+    return { online: true, s, gw, fuel, zfw, macGw, macZfw, b, finished, pct, pax: b ? Math.round(b.pax ?? 0) : null, gpu: !!s.gpu?.on, chocks: !!s.chocks, towKg, towCg, lim };
+  };
+
+  // ── Flight Info
+  const paintFlight = () => {
+    const f = flight(), t = ofp()?.times || {};
+    const air = telemetry.flightTimeS?.(Date.now());
+    const d = t.schedOut || t.estOut || Date.now();
+    const date = new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(d);
+    const plan = h('button', { class: 'hc-btn', type: 'button', onClick: async (e) => { const b = e.currentTarget; b.disabled = true; try { await loadSimbrief(); } finally { b.disabled = false; } } }, T('Cargar plan', 'Load plan'));
+    put(fi.bd,
+      h('div', { class: 'hc-call' }, f?.callsign || T('Sin vuelo', 'No flight')),
+      h('div', { class: 'hc-route' }, f ? `${f.dep?.icao || DASH} — ${f.arr?.icao || DASH}` : DASH),
+      h('div', { class: 'hc-g2' },
+        cell(T('Fecha', 'Date'), date), cell(isNum(air) ? T('Tiempo aire', 'Air time') : T('Tiempo aire (plan)', 'Air time (plan)'), hm(isNum(air) ? air : t.eteS)),
+        cell('ETD', hhmmZ(t.schedOut || t.estOut)),
+        h('div', { class: 'hc-etar' }, cell('ETA', hhmmZ(t.schedIn || t.estIn || t.estOn)), plan)));
+  };
+
+  // ── Performance
+  const perfSum = (kind) => { const sc = getPerfScreen(store.get().perf, perfScreenKey(flightKey(flight()), kind)); return sc?.calculated ? sc : null; };
+  const paintPerf = () => {
+    const gr = ground(), est = !(gr.online && gr.finished), f = flight(), o = ofp();
+    const tabs = h('span', { class: 'hc-tabs' }, [['to', T('Despegue', 'Takeoff')], ['ld', T('Aterrizaje', 'Landing')]].map(([k, l]) =>
+      h('button', { type: 'button', class: k === ptab ? 'on' : '', onClick: () => { ptab = k; paintPerf(); } }, l)));
+    put(pf.hd,h('span', { class: 'hc-t' }, 'Performance Calculator'), tabs);
+    const bd = pf.bd; clear(bd);
+    const estLink = () => h('a', { class: 'hc-est', href: '#/calculos' }, T('Calcula la performance en la app para que aparezca aquí correctamente', 'Calculate the performance in the app so it shows here correctly'));
+    const open = (txt) => h('a', { class: 'hc-btn', href: '#/calculos' }, txt);
+    if (ptab === 'to') {
+      const sc = perfSum('takeoff'), sum = sc?.extra?.sum, r = sum && (sum[sc.extra.tmode === 'FULL' ? 'FULL' : 'ATM'] || sum.ATM || sum.FULL);
+      const icao = f?.dep?.icao || DASH, nm = o?.origin?.name || '';
+      if (!r) { put(bd, h('div', { class: 'hc-ap' }, h('b', {}, icao), h('small', {}, nm)), h('p', { class: 'hc-empty' }, T('Calcula la performance en la app para que aparezca aquí correctamente.', 'Calculate the performance in the app so it shows here correctly.')), open(T('Abrir Performance', 'Open Performance'))); return; }
+      const lim = isNum(r.limitKg) ? r.limitKg : (o?.weights?.maxTowLimit ?? o?.weights?.maxTow);
+      const am = est ? 'am' : '';
+      put(bd, 
+        est ? estLink() : null,
+        h('div', { class: 'hc-pt' },
+          h('div', { class: 'hc-ap' }, h('b', {}, icao), h('small', {}, nm)),
+          h('div', { class: 'hc-rw' }, h('small', {}, T('PISTA', 'RWY')), h('b', {}, sum.rwy || DASH)),
+          h('div', { class: 'hc-tv' },
+            h('div', {}, h('small', {}, 'TORA'), h('b', {}, num(isNum(sum.tora) ? fmtNum(Math.round(sum.tora)) : DASH, 'm'))),
+            h('div', {}, h('small', { class: am }, est ? 'TOW est.' : 'TOW'), h('b', {}, num(fmtNum(Math.round(weightOut(sum.wKg, 'kg'))), wUnit()))),
+            h('div', {}, h('small', {}, 'MTOW'), h('b', {}, num(isNum(lim) ? fmtNum(Math.round(weightOut(lim, 'kg'))) : DASH, wUnit()))))),
+        h('div', { class: 'hc-g3' },
+          cell('V1', String(r.v1), am), cell('VR', String(r.vr), am), cell('V2', String(r.v2), am),
+          cell('Flaps', String(r.flap)), cell(est ? 'Trim est.' : 'Trim', isNum(r.trim) ? r.trim.toFixed(1).replace('.', ',') : DASH, am),
+          cell(T('Temp. asumida', 'Assumed temp.'), r.sel ? `${r.sel} °C` : DASH)));
+    } else {
+      const sc = perfSum('dispatch') || perfSum('enroute'), sum = sc?.extra?.sum;
+      const icao = f?.arr?.icao || DASH, nm = o?.destination?.name || '';
+      if (!sum) { put(bd, h('div', { class: 'hc-ap' }, h('b', {}, icao), h('small', {}, nm)), h('p', { class: 'hc-empty' }, T('Calcula la performance en la app para que aparezca aquí correctamente.', 'Calculate the performance in the app so it shows here correctly.')), open(T('Abrir Performance', 'Open Performance'))); return; }
+      put(bd, 
+        est ? estLink() : null,
+        h('div', { class: 'hc-pt' },
+          h('div', { class: 'hc-ap' }, h('b', {}, icao), h('small', {}, nm)),
+          h('div', { class: 'hc-rw' }, h('small', {}, T('PISTA', 'RWY')), h('b', {}, sum.rwy || DASH)),
+          h('div', { class: 'hc-tv' },
+            h('div', {}, h('small', {}, 'LDA'), h('b', {}, num(isNum(sum.lda) ? fmtNum(Math.round(sum.lda)) : DASH, 'm'))),
+            h('div', {}, h('small', { class: est ? 'am' : '' }, est ? 'LW est.' : 'LW'), h('b', {}, num(isNum(sum.wKg) ? fmtNum(Math.round(weightOut(sum.wKg, 'kg'))) : DASH, wUnit()))))),
+        h('div', { class: 'hc-g3' }, cell('Vref', isNum(sum.vref) ? `${sum.vref} kt` : DASH), cell('Flaps', String(sum.flap ?? DASH)), cell('Autobrake', String(sum.ab ?? DASH))));
+    }
+  };
+
+  // ── Weather
+  const paintWx = () => {
+    const aps = airports();
+    if (wtab >= aps.length) wtab = 0;
+    const tabs = h('span', { class: 'hc-tabs' }, aps.map((a, i) => h('button', { type: 'button', class: i === wtab ? 'on' : '', onClick: () => { wtab = i; paintWx(); } }, a.icao)));
+    put(wx.hd,h('span', { class: 'hc-t' }, 'Weather'), aps.length ? tabs : null);
+    const bd = wx.bd, a = aps[wtab]; clear(bd);
+    if (!a) { put(bd, h('p', { class: 'hc-empty' }, T('Carga un vuelo para ver el tiempo de sus aeropuertos.', 'Load a flight to see the weather at its airports.')), h('a', { class: 'hc-btn', href: '#/tiempo' }, T('Abrir Weather', 'Open Weather'))); return; }
+    const raw = metars[a.icao] || planMetar(a.icao), m = raw ? parseMetar(raw) : null;
+    if (!m) { put(bd, h('p', { class: 'hc-empty' }, T(`Sin METAR de ${a.icao} por ahora.`, `No METAR for ${a.icao} right now.`))); return; }
+    const w = m.wind;
+    const wind = !w ? DASH : w.spd === 0 ? T('Calma', 'Calm') : `${w.vrb ? 'VRB' : String(w.dir).padStart(3, '0')}/${w.spd}${w.gust ? `G${w.gust}` : ''}`;
+    const c0 = m.ceiling_ft != null ? m.clouds.find((c) => c.base_ft === m.ceiling_ft) : m.clouds[0];
+    const sky = m.cavok ? 'CAVOK' : c0 ? `${c0.cover} ${fmtNum(c0.base_ft ?? 0)}` : T('Despejado', 'Clear');
+    put(bd, 
+      h('div', { class: 'hc-wr' },
+        h('div', { class: 'hc-cat', style: { background: CAT[m.category] || CAT.UNK } }, m.category === 'UNK' ? DASH : m.category),
+        h('div', { class: 'hc-g3 w' },
+          cell(T('Viento', 'Wind'), num(wind, w && w.spd ? 'kt' : '')),
+          cell(T('Techo', 'Ceiling'), num(sky, !m.cavok && c0 ? 'ft' : '')),
+          cell(T('Visibilidad', 'Visibility'), num(m.vis_m != null ? fmtNum(m.vis_m) : DASH, m.vis_m != null ? 'm' : '')))),
+      h('div', { class: 'hc-met' }, h('small', {}, 'METAR'), h('code', {}, raw)));
+  };
+
+  // ── Ground Operations
+  const paintGround = () => {
+    const gr = ground(), o = ofp(), wp = o?.weights || {};
+    const u = o?.units === 'lb' ? 0.45359237 : 1;
+    const planZfw = isNum(wp.zfw) ? wp.zfw * u : null, planFuel = isNum(o?.fuel?.ramp) ? o.fuel.ramp * u : null;
+    const planGw = planZfw != null && planFuel != null ? planZfw + planFuel : null;
+    const ok = gr.online && gr.finished && gr.lim?.ok;
+    go.card.classList.toggle('ok-all', !!ok);
+    go.card.classList.toggle('off', !gr.online);
+    const pct = (v) => (isNum(v) ? `${v.toFixed(1).replace('.', ',')}` : DASH);
+    const live = gr.online;
+    const zfw = live ? gr.zfw : planZfw, gw = live ? gr.gw : planGw, fuel = live ? gr.fuel : planFuel, pax = live ? gr.pax : (isNum(wp.pax) ? wp.pax : null);
+    const tile = (label, val, unit, cls = '') => h('div', { class: `hc-t2 ${cls}` }, h('small', {}, label), h('b', {}, val, unit ? h('u', {}, unit) : null));
+    const am = live ? '' : 'am';
+    const mk2 = (v) => (isNum(v) ? [fmtNum(Math.round(weightOut(v, 'kg') / 100) / 10, 1), wUnit() === 'lb' ? 'k lb' : 't'] : [DASH, '']);
+    const [zv, zu] = mk2(zfw), [gv, gu] = mk2(gw);
+    const board = h('div', { class: `hc-bo ${gr.online && gr.finished ? 'done' : gr.b?.active ? 'run' : ''}` },
+      h('span', { class: 'hc-ck' }, gr.online && gr.finished ? '✓' : gr.b?.active ? '…' : '·'),
+      h('div', {}, h('small', {}, T('Embarque', 'Boarding')), h('b', {}, !live ? T('Sin conexión', 'Offline') : gr.finished ? T('Completado', 'Complete') : gr.b?.active ? `${T('En curso', 'In progress')} ${gr.pct} %` : T('Pendiente', 'Pending'))),
+      h('div', { class: 'hc-pg' }, h('i', { style: { width: `${live && gr.pct != null ? (gr.finished ? 100 : gr.pct) : 0}%` } })));
+    const sw = (label, on, action) => h('button', { type: 'button', class: `hc-sw ${on ? 'on' : ''}`, disabled: !live, 'aria-pressed': String(!!on), onClick: () => sendXPlane({ a: action }) }, h('span', {}, label), h('i', {}));
+    put(go.bd,
+      h('div', { class: 'hc-tiles' },
+        tile('ZFW', zv, zu, am), tile('GW', gv, gu, am), tile(T('Combustible', 'Fuel'), isNum(fuel) ? fmtNum(Math.round(weightOut(fuel, 'kg'))) : DASH, isNum(fuel) ? wUnit() : '', am),
+        tile('MAC ZFW', pct(gr.macZfw), isNum(gr.macZfw) ? '%' : '', 'g'), tile('MAC GW', pct(gr.macGw), isNum(gr.macGw) ? '%' : '', 'g'),
+        tile(T('Pasajeros', 'Passengers'), isNum(pax) ? String(pax) : DASH, '', am)),
+      gr.online && gr.finished && gr.lim && !gr.lim.ok ? h('div', { class: 'hc-warn' }, gr.lim.kind === 'cg-missing' ? T('CG de despegue sin datos', 'No takeoff CG data') : gr.lim.kind === 'cg-low' || gr.lim.kind === 'cg-high' ? T('CG fuera de límites', 'CG out of limits') : T('Peso fuera de límites', 'Weight out of limits')) : null,
+      h('div', { class: 'hc-gb' }, board, h('div', { class: 'hc-sws' }, sw('GPU', gr.gpu, 'gpu'), sw(T('Calzos', 'Chocks'), gr.chocks, 'chocks'))));
+  };
+
+  const paintAll = () => { if (destroyed) return; paintFlight(); paintPerf(); paintWx(); paintGround(); };
+  paintAll();
+
+  // ── fuentes de datos
+  const offStore = store.subscribe((_s, keys) => { if (keys.some((k) => ['flight', 'perf', 'settings'].includes(k))) { loadMetars(); paintAll(); } });
+  const offXp = watchXPlane((x) => { g.xp = x; paintPerf(); paintGround(); });
+  const offTel = telemetry.subscribe(() => {});
+  const timer = setInterval(() => { if (!document.hidden) { paintFlight(); } }, 30000);
+  const acarsTimer = setInterval(async () => { if (document.hidden || !g.xp?.online) return; g.cg = await acarsState(); paintGround(); }, 6000);
+  async function loadMetars() {
+    const ids = airports().map((a) => a.icao);
+    if (!ids.length) return;
+    try { Object.assign(metars, await fetchMetars(ids)); } catch { /* sin red: se queda el METAR del plan */ }
+    if (!destroyed) paintWx();
+  }
+  loadMetars();
+  const metarTimer = setInterval(() => { if (!document.hidden) loadMetars(); }, 300000);
+
+  return { el: root, destroy() { destroyed = true; offStore(); offXp(); offTel(); clearInterval(timer); clearInterval(acarsTimer); clearInterval(metarTimer); } };
+}
