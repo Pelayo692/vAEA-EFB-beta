@@ -712,7 +712,7 @@ function takeoffScreen(flight, settings) {
   let restoring = false, calculatedFlag = false;
   // Resumen del último cálculo para la pantalla de inicio (la tarjeta Performance lo lee; no hace falta recalcular).
   const sumTO = () => (last ? { rwy: last.rwy, tora: last.tora, wKg: last.wKg, cg: ok(last.cg) ? last.cg : null,
-    ...Object.fromEntries(['ATM', 'FULL'].map((m) => [m, last[m] ? { v1: last[m].v1, vr: last[m].vr, v2: last[m].v2, flap: last[m].flap, trim: last[m].trim, sel: last[m].sel || null, limitKg: Number.isFinite(last[m].limitKg) ? last[m].limitKg : null } : null])) } : null);
+    ...Object.fromEntries(['ATM', 'FULL'].map((m) => [m, last[m] ? { v1: last[m].v1, vr: last[m].vr, v2: last[m].v2, flap: last[m].flap, trim: last[m].trim, sel: last[m].sel || null, der: last[m].derate || null, limitKg: Number.isFinite(last[m].limitKg) ? last[m].limitKg : null } : null])) } : null);
   const saveCurrent = (flag = calculatedFlag) => savePerf(flight, 'takeoff', I, S, flag, { tmode, sum: flag ? sumTO() : null }, u);
 
   const calc = () => {
