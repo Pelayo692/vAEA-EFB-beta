@@ -152,7 +152,7 @@ export function buildCards({ store, telemetry }) {
           h('div', { class: 'hc-tv' },
             h('div', {}, h('small', {}, 'LDA'), h('b', {}, num(isNum(sum.lda) ? fmtNum(Math.round(sum.lda)) : DASH, 'm'))),
             h('div', {}, h('small', { class: est ? 'am' : '' }, est ? 'LW est.' : 'LW'), h('b', {}, num(isNum(sum.wKg) ? fmtNum(Math.round(weightOut(sum.wKg, 'kg'))) : DASH, wUnit()))))),
-        h('div', { class: 'hc-g3' }, cell(isNum(sum.vbase) ? `Vref ${sum.vbase}${isNum(sum.vadd) && sum.vadd > 0 ? ` +${sum.vadd}` : ''}` : 'Vref', isNum(sum.vref) ? `${sum.vref} kt` : isNum(sum.vtab) ? `${sum.vtab + (sum.vadd || 0)} kt` : DASH), cell('Flaps', String(sum.flap ?? DASH)), cell('A/B', String(sum.ab ?? DASH))));
+        h('div', { class: 'hc-g3' }, cell(isNum(sum.vbase) ? `Vref ${sum.vbase}${isNum(sum.vadd) && sum.vadd > 0 ? ` + ${sum.vadd}` : ''}` : 'Vref', isNum(sum.vref) ? `${sum.vref} kt` : isNum(sum.vtab) ? `${sum.vtab + (sum.vadd || 0)} kt` : DASH), cell('Flaps', String(sum.flap ?? DASH)), cell('A/B', String(sum.ab ?? DASH))));
     }
   };
 

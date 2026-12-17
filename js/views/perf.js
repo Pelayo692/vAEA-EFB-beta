@@ -1037,7 +1037,10 @@ function landingScreen(flight, settings, enroute) {
   rwySel.addEventListener('change', () => { I.rwy.value = rwySel.value; I.rwy.dispatchEvent(new Event('input')); keepPick(); });
   I.rwy.addEventListener('change', keepPick);
   const windSubEl = subEl(), oatSub = subEl(), qnhSub = subEl();
-  const updWind = () => { const hdg = C.runwayHeading(I.rwy.value); const w = wndKt(I.wind); windSubEl.textContent = hdg !== null && ok(w.dir, w.spd) ? windSub(C.windComponents(w.dir, w.spd, hdg), true, w.gust) : ''; updSubs(I, oatSub, qnhSub); };
+  const updWind = () => { const hdg = C.runwayHeading(I.rwy.value); const w = wndKt(I.wind); windSubEl.textContent = hdg !== null && ok(w.dir, w.spd) ? windSub(C.windComponents(w.dir, w.spd, hdg), true, w.gust) : '';
+    // VREF ADD al momento, con solo poner el viento: media del viento de cara + incremento de ráfaga, entre 5 y 15 (como en el cálculo)
+    if (hdg !== null && ok(w.dir, w.spd)) { const hd = C.windComponents(w.dir, w.spd, hdg).head, gi = hd > 0 && Number.isFinite(w.gust) && w.gust > w.spd ? w.gust - w.spd : 0; I.vrefAdd.value = Math.round(Math.min(15, Math.max(5, hd / 2 + gi))); }
+    updSubs(I, oatSub, qnhSub); };
   const onAny = () => { updWind(); if (restoring) return; clearRes(); saveCurrent(false); };
   [...Object.values(I), ...Object.values(S)].forEach((el) => { el.addEventListener('input', onAny); el.addEventListener('change', onAny); });
   icaoNow = airportField(planIcao, I, onAny, (blank) => { I.rwy.value = blank ? '' : planRwy; I.lda.value = blank ? '' : planLda; I.elev.value = blank ? '' : planElev; I.slope.value = 0; applyDbL(); });
