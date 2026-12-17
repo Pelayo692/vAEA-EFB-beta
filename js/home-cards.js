@@ -4,6 +4,7 @@ import { h, clear } from './util.js';
 import { lang, locale } from './i18n.js';
 import { weightOut, wUnit, fmtNum } from './fmt.js';
 import { flightKey } from './store.js';
+import { buildRoute, progress } from './nav.js';
 import { getPerfScreen, perfScreenKey } from './perfstate.js';
 import { parseMetar, coverText } from './metar.js';
 import { fetchMetars } from './wx.js';
@@ -83,7 +84,12 @@ export function buildCards({ store, telemetry }) {
   // ── Flight Info
   const paintFlight = () => {
     const f = flight(), t = ofp()?.times || {};
-    const air = telemetry.flightTimeS?.(Date.now());
+    // En vuelo: tiempo que falta hasta el destino (distancia que queda entre velocidad sobre el suelo) y ETA recalculada
+    let left = null;
+    try {
+      const d = telemetry.data, rt = f ? buildRoute(f) : null;
+      if (d && telemetry.status === 'live' && !d.onGround && (d.gsKt || 0) > 60 && rt?.pts?.length > 1) { const p = progress(rt, d.lat, d.lon); if (p && Number.isFinite(p.dtg)) left = (p.dtg / d.gsKt) * 3600; }
+    } catch { /* sin ruta: se queda el plan */ }
     const d = t.schedOut || t.estOut || Date.now();
     const date = new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(d);
     const plan = h('button', { class: 'hc-btn', type: 'button', onClick: async (e) => { const b = e.currentTarget; b.disabled = true; try { await loadSimbrief(); } finally { b.disabled = false; } } }, T('Cargar plan', 'Load plan'));
@@ -91,9 +97,9 @@ export function buildCards({ store, telemetry }) {
       h('div', { class: 'hc-call' }, f?.callsign || T('Sin vuelo', 'No flight')),
       h('div', { class: 'hc-route' }, f ? `${f.dep?.icao || DASH} — ${f.arr?.icao || DASH}` : DASH),
       h('div', { class: 'hc-g2' },
-        cell(T('Fecha', 'Date'), date), cell(isNum(air) ? T('Tiempo aire', 'Air time') : T('Tiempo aire (plan)', 'Air time (plan)'), hm(isNum(air) ? air : t.eteS)),
+        cell(T('Fecha', 'Date'), date), cell(isNum(left) ? T('Tiempo restante', 'Time left') : T('Tiempo de vuelo (plan)', 'Flight time (plan)'), hm(isNum(left) ? left : t.eteS)),
         cell('ETD', hhmmZ(t.schedOut || t.estOut)),
-        h('div', { class: 'hc-etar' }, cell('ETA', hhmmZ(t.schedIn || t.estIn || t.estOn)), plan)));
+        h('div', { class: 'hc-etar' }, cell('ETA', hhmmZ(isNum(left) ? Date.now() + left * 1000 : (t.schedIn || t.estIn || t.estOn))), plan)));
   };
 
   // ── Performance
@@ -229,7 +235,7 @@ export function buildCards({ store, telemetry }) {
   const offStore = store.subscribe((_s, keys) => { if (keys.some((k) => ['flight', 'perf', 'settings'].includes(k))) { loadMetars(); paintAll(); } });
   const offXp = watchXPlane((x) => { g.xp = x; paintPerf(); paintGround(); });
   const offTel = telemetry.subscribe(() => {});
-  const timer = setInterval(() => { if (!document.hidden) { paintFlight(); } }, 30000);
+  const timer = setInterval(() => { if (!document.hidden) { paintFlight(); } }, 10000);
   const acarsTimer = setInterval(async () => { if (document.hidden || !g.xp?.online) return; g.cg = await acarsState(); paintGround(); }, 6000);
   async function loadMetars() {
     const ids = airports().map((a) => a.icao);
