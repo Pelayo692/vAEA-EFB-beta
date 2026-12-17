@@ -187,21 +187,33 @@ export function buildCards({ store, telemetry }) {
     go.card.classList.toggle('off', !gr.online);
     const pct = (v) => (isNum(v) ? `${v.toFixed(1).replace('.', ',')}` : DASH);
     const live = gr.online;
-    const zfw = live ? gr.zfw : planZfw, gw = live ? gr.gw : planGw, fuel = live ? gr.fuel : planFuel, pax = live ? gr.pax : (isNum(wp.pax) ? wp.pax : null);
+    // Lo que ya está en verde se guarda para este vuelo: al volver a la pantalla sale al momento, sin esperar al plugin
+    const ck = flightKey(flight()), SK = 'efb.groundDone';
+    let sv = {}; try { const r = JSON.parse(localStorage.getItem(SK) || 'null'); if (r && r.k === ck) sv = r; } catch { /* sin almacenamiento */ }
+    if (live && ck) {
+      const nx = { k: ck, zfw: sv.zfw, gw: sv.gw, fuel: sv.fuel, pax: sv.pax, boarded: sv.boarded };
+      if (gr.finished) { nx.zfw = gr.zfw; nx.gw = gr.gw; nx.boarded = true; } else if (gr.b?.active) { nx.zfw = nx.gw = undefined; nx.boarded = false; }
+      if (gr.fuelDone) nx.fuel = gr.fuel; else if (live && gr.fuel != null && nx.fuel != null && Math.abs(gr.fuel - nx.fuel) > 50) nx.fuel = undefined;
+      if (gr.paxDone) nx.pax = gr.pax;
+      if (JSON.stringify(nx) !== JSON.stringify({ k: sv.k, zfw: sv.zfw, gw: sv.gw, fuel: sv.fuel, pax: sv.pax, boarded: sv.boarded })) { try { localStorage.setItem(SK, JSON.stringify(nx)); } catch { /* */ } }
+    }
+    const cz = !live && isNum(sv.zfw), cg2 = !live && isNum(sv.gw), cf = !live && isNum(sv.fuel), cp = !live && isNum(sv.pax), cb = !live && sv.boarded;
+    const zfw = live ? gr.zfw : cz ? sv.zfw : planZfw, gw = live ? gr.gw : cg2 ? sv.gw : planGw, fuel = live ? gr.fuel : cf ? sv.fuel : planFuel, pax = live ? gr.pax : cp ? sv.pax : (isNum(wp.pax) ? wp.pax : null);
     const tile = (label, val, unit, cls = '') => h('div', { class: `hc-t2 ${cls}` }, h('small', {}, label), h('b', {}, val, unit ? h('u', {}, unit) : null));
     const am = live ? '' : 'am';
     const mk2 = (v) => (isNum(v) ? [fmtNum(Math.round(weightOut(v, 'kg') / 100) / 10, 1), wUnit() === 'lb' ? 'k lb' : 't'] : [DASH, '']);
     const [zv, zu] = mk2(zfw), [gv, gu] = mk2(gw);
-    const board = h('div', { class: `hc-bo ${gr.online && gr.finished ? 'done' : gr.b?.active ? 'run' : ''}` },
-      h('span', { class: 'hc-ck' }, gr.online && gr.finished ? '✓' : gr.b?.active ? '…' : '·'),
-      h('div', {}, h('small', {}, T('Embarque', 'Boarding')), h('b', {}, !live ? T('Sin conexión', 'Offline') : gr.finished ? T('Completado', 'Complete') : gr.b?.active ? `${T('En curso', 'In progress')} ${gr.pct} %` : T('Pendiente', 'Pending'))),
-      h('div', { class: 'hc-pg' }, h('i', { style: { width: `${live && gr.pct != null ? (gr.finished ? 100 : gr.pct) : 0}%` } })));
+    const fin = live ? gr.finished : !!cb;
+    const board = h('div', { class: `hc-bo ${fin ? 'done' : gr.b?.active ? 'run' : ''}` },
+      h('span', { class: 'hc-ck' }, fin ? '✓' : gr.b?.active ? '…' : '·'),
+      h('div', {}, h('small', {}, T('Embarque', 'Boarding')), h('b', {}, fin ? T('Completado', 'Complete') : !live ? T('Sin conexión', 'Offline') : gr.b?.active ? `${T('En curso', 'In progress')} ${gr.pct} %` : T('Pendiente', 'Pending'))),
+      h('div', { class: 'hc-pg' }, h('i', { style: { width: `${fin ? 100 : live && gr.pct != null ? gr.pct : 0}%` } })));
     const sw = (label, on, action) => h('button', { type: 'button', class: `hc-sw ${on ? 'on' : ''}`, disabled: !live, 'aria-pressed': String(!!on), onClick: () => sendXPlane({ a: action }) }, h('span', {}, label), h('i', {}));
     put(go.bd,
       h('div', { class: 'hc-tiles' },
-        tile('ZFW', zv, zu, am || (gr.finished ? 'ok' : '')), tile('GW', gv, gu, am || (gr.finished ? 'ok' : '')), tile(T('Combustible', 'Fuel'), isNum(fuel) ? fmtNum(Math.round(weightOut(fuel, 'kg'))) : DASH, isNum(fuel) ? wUnit() : '', am || (gr.fuelDone ? 'ok' : '')),
+        tile('ZFW', zv, zu, cz ? 'ok' : am || (gr.finished ? 'ok' : '')), tile('GW', gv, gu, cg2 ? 'ok' : am || (gr.finished ? 'ok' : '')), tile(T('Combustible', 'Fuel'), isNum(fuel) ? fmtNum(Math.round(weightOut(fuel, 'kg'))) : DASH, isNum(fuel) ? wUnit() : '', cf ? 'ok' : am || (gr.fuelDone ? 'ok' : '')),
         tile('MAC ZFW', pct(gr.macZfw), isNum(gr.macZfw) ? '%' : '', 'g'), tile('MAC GW', pct(gr.macGw), isNum(gr.macGw) ? '%' : '', 'g'),
-        tile(T('Pasajeros', 'Passengers'), isNum(pax) ? String(pax) : DASH, '', am || (gr.paxDone ? 'ok' : ''))),
+        tile(T('Pasajeros', 'Passengers'), isNum(pax) ? String(pax) : DASH, '', cp ? 'ok' : am || (gr.paxDone ? 'ok' : ''))),
       gr.online && gr.finished && gr.lim && !gr.lim.ok ? h('div', { class: 'hc-warn' }, gr.lim.kind === 'cg-missing' ? T('CG de despegue sin datos', 'No takeoff CG data') : gr.lim.kind === 'cg-low' || gr.lim.kind === 'cg-high' ? T('CG fuera de límites', 'CG out of limits') : T('Peso fuera de límites', 'Weight out of limits')) : null,
       h('div', { class: 'hc-gb' }, board, h('div', { class: 'hc-sws' }, sw('GPU', gr.gpu, 'gpu'), sw(T('Calzos', 'Chocks'), gr.chocks, 'chocks'))));
   };
