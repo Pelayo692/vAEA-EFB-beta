@@ -23,7 +23,7 @@ export const telemetry = {
   _simT: 0,
 
   /** Un vuelo distinto empieza un rastro nuevo; el mismo vuelo conserva el suyo aunque cambie la conexión. */
-  setTrailKey(key) { if (key !== this._trailKey) { this._trailKey = key; this._needTrail = true; this.trail = []; this._offAt = null; this._onAt = null; } },
+  setTrailKey(key) { if (key !== this._trailKey) { this._trailKey = key; this._needTrail = true; this.trail = []; this._offAt = null; this._onAt = null; this._airSince = null; } },
 
   /** Tiempo de vuelo en segundos (desde que despega hasta que toca tierra), o null si todavía no ha despegado. */
   flightTimeS(nowMs) {
@@ -31,9 +31,17 @@ export const telemetry = {
     return Math.max(0, ((this._onAt ?? nowMs) - this._offAt) / 1000);
   },
 
+  // El despegue solo cuenta si el avión sigue en el aire y rápido durante 20 s seguidos (un salto del simulador al cargar o mover el avión no es un despegue)
   _track(d, now) {
-    if (!d.onGround && (d.gsKt ?? 0) > 40) { if (this._offAt === null) this._offAt = now; this._onAt = null; }
-    else if (d.onGround && this._offAt !== null && this._onAt === null) this._onAt = now;
+    const air = !d.onGround && (d.gsKt ?? 0) > 40;
+    if (this._offAt === null) {
+      if (!air) { this._airSince = null; return; }
+      if (this._airSince == null) this._airSince = now;
+      if (now - this._airSince >= 20000) { this._offAt = this._airSince; this._onAt = null; this._airSince = null; }
+      return;
+    }
+    if (air) this._onAt = null;
+    else if (d.onGround && this._onAt === null) this._onAt = now;
   },
 
   _record(d) {
@@ -121,7 +129,7 @@ export const telemetry = {
           const now = Date.now();
           this.data = { lat: d.lat, lon: d.lon, altFt: d.alt_ft, gsKt: d.gs_kt, hdg: d.hdg_deg, vsFpm: d.vs_fpm, onGround: !!d.on_ground, fuelKg: d.fuel_kg, t: now - (m.age || 0) };
           this._record(this.data);
-          if (m.offAt) { this._offAt = m.offAt; this._onAt = m.onAt || null; } else this._track(this.data, now);
+          if (m.offAt && !(d.on_ground && (d.gs_kt ?? 0) < 5 && !m.onAt)) { this._offAt = m.offAt; this._onAt = m.onAt || null; } else if (m.offAt) { this._offAt = null; this._onAt = null; } else this._track(this.data, now);
           this._lastMsg = now; this.status = 'live';
         } else { this.status = this.paired ? 'lost' : 'off'; }
       } catch { this.status = 'lost'; }
