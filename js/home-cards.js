@@ -134,7 +134,7 @@ export function buildCards({ store, telemetry }) {
         h('div', { class: 'hc-g3' },
           cell('V1', String(r.v1), am), cell('VR', String(r.vr), am), cell('V2', String(r.v2), am),
           cell('Flaps', String(r.flap)), cell(est ? 'Trim est.' : 'Trim', isNum(r.trim) ? r.trim.toFixed(1).replace('.', ',') : DASH, am),
-          cell(T('Empuje', 'Thrust'), (() => { const d = r.der || (['TO', 'TO-1', 'TO-2'].includes(sc?.selects?.rtg) ? sc.selects.rtg : null); return d ? (d === 'TO' ? 'TO' : `R-${d}`) : DASH; })())));
+          (() => { const d = r.der || (['TO', 'TO-1', 'TO-2'].includes(sc?.selects?.rtg) ? sc.selects.rtg : null); return cell(d ? (d === 'TO' ? 'TO' : `R-${d}`) : T('Temp. asumida', 'Assumed temp.'), r.sel ? `${r.sel} °C` : DASH); })()));
     } else {
       const sc = perfSum('dispatch') || perfSum('enroute');
       let sum = sc?.extra?.sum;
