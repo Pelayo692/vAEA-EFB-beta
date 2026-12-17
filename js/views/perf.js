@@ -940,7 +940,7 @@ function landingScreen(flight, settings, enroute) {
   let showRwy = true; // el botón Rwy Graphic muestra u oculta el gráfico de la pista
   let selAb = null; // autofreno seleccionado en la tabla; si no hay, manda el recomendado
   let restoring = false, calculatedFlag = false;
-  const sumLD = () => (last?.r ? { rwy: I.rwy.value, lda: val(I.lda), wKg: val(I.w) ? (u === 'lb' ? C.conv.lbToKg(val(I.w)) : val(I.w)) : null, vref: last.r.vref, flap: S.flap.value, ab: last.r.ab || null } : null);
+  const sumLD = () => (last?.r ? { rwy: I.rwy.value, lda: val(I.lda), wKg: val(I.w) ? (u === 'lb' ? C.conv.lbToKg(val(I.w)) : val(I.w)) : null, vref: last.r.vref, vtab: last.r.vrefTab, vadd: last.r.add, vbase: last.r.vrefBase, flap: last.r.flap ?? S.flap.value, ab: last.r.ab || null } : null);
   const saveCurrent = (flag = calculatedFlag) => savePerf(flight, kind, I, S, flag, { selAb, showRwy, sum: flag ? sumLD() : null }, u);
   const hint = () => h('div', { class: 'opt-empty' }, T('Pulsa CALC para calcular.', 'Press CALC to calculate.'));
   let calcEl = null; // botón CALC: resaltado mientras hay datos sin calcular
