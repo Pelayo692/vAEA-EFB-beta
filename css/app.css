@@ -2995,7 +2995,7 @@ body:has(.fwd-ghost) { cursor: grabbing; user-select: none; }
 .hc-tiles { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: 1fr 1fr; gap: 4px 10px; }
 .hc-t2 { display: flex; flex-direction: column; justify-content: center; padding: 4px 2px; }
 .hc-t2 b { font-size: 21px; font-weight: 600; white-space: nowrap; }
-.hc-t2.g b { color: #38d39a; }
+.hc-t2.g b, .hc-t2.ok b, .hc-t2.ok u { color: #38d39a; }
 .hc-gb { display: grid; grid-template-columns: 1.25fr 1fr; gap: 10px; align-items: center; }
 .hc-bo { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; align-items: center; padding: 4px 2px; }
 .hc-bo b { font-size: 15px; font-weight: 600; }

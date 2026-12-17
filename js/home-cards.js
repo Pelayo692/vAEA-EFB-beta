@@ -64,12 +64,16 @@ export function buildCards({ store, telemetry }) {
     const macGw = isNum(a?.cg) ? a.cg : null;
     const macZfw = zfwCg({ cgMac: a?.cg, cgZ: a?.cgZ, tanks: a?.tanks, weightKg: gw, fuelKg: fuel });
     let towKg = null, towCg = null, lim = null;
-    if (finished && gw != null && fuel != null) {
-      const ls = buildLoadsheet({ flight: flight(), board: b, weightKg: gw, fuelKg: fuel, cgMac: a?.cg, cgZ: a?.cgZ, tanks: a?.tanks });
+    if (gw != null && fuel != null && isNum(a?.cg)) {
+      // CG de despegue (peso bruto menos el combustible de rodaje): se estima con lo cargado hasta ahora y se afina al terminar
+      const ls = buildLoadsheet({ flight: flight(), board: b || {}, weightKg: gw, fuelKg: fuel, cgMac: a.cg, cgZ: a.cgZ, tanks: a.tanks });
       towKg = ls.towKg; towCg = ls.towCg;
-      lim = checkTakeoff({ wKg: towKg, cg: towCg });
+      if (finished) lim = checkTakeoff({ wKg: towKg, cg: towCg });
     }
-    return { online: true, s, gw, fuel, zfw, macGw, macZfw, b, finished, pct, pax: b ? Math.round(b.pax ?? 0) : null, gpu: !!s.gpu?.on, chocks: !!s.chocks, towKg, towCg, lim };
+    const planFuelKg = isNum(flight()?.ofp?.fuel?.ramp) ? flight().ofp.fuel.ramp * (flight().ofp.units === 'lb' ? 0.45359237 : 1) : null;
+    const fuelDone = fuel != null && ((planFuelKg != null && Math.abs(fuel - planFuelKg) <= Math.max(50, planFuelKg * 0.01)) || (s.fuel?.req > 0 && !s.fuel?.truck && fuel >= s.fuel.req - 20));
+    const paxDone = !!b && b.paxTarget > 0 && (b.pax ?? 0) >= b.paxTarget && !b.active;
+    return { online: true, fuelDone, paxDone, s, gw, fuel, zfw, macGw, macZfw, b, finished, pct, pax: b ? Math.round(b.pax ?? 0) : null, gpu: !!s.gpu?.on, chocks: !!s.chocks, towKg, towCg, lim };
   };
 
   // ── Flight Info
@@ -104,6 +108,7 @@ export function buildCards({ store, telemetry }) {
       if (!r) { put(bd, h('div', { class: 'hc-ap' }, h('b', {}, icao), h('small', {}, nm)), h('p', { class: 'hc-empty' }, T('Calcula la performance en la app para que aparezca aquí correctamente.', 'Calculate the performance in the app so it shows here correctly.')), open(T('Abrir Performance', 'Open Performance'))); return; }
       const lim = isNum(r.limitKg) ? r.limitKg : (o?.weights?.maxTowLimit ?? o?.weights?.maxTow);
       const am = est ? 'am' : '';
+      const cgv = gr.online && isNum(gr.towCg) ? gr.towCg : sum.cg;
       put(bd, 
         est ? estLink() : null,
         h('div', { class: 'hc-pt' },
@@ -112,7 +117,8 @@ export function buildCards({ store, telemetry }) {
           h('div', { class: 'hc-tv' },
             h('div', {}, h('small', {}, 'TORA'), h('b', {}, num(isNum(sum.tora) ? fmtNum(Math.round(sum.tora)) : DASH, 'm'))),
             h('div', {}, h('small', { class: am }, est ? 'TOW est.' : 'TOW'), h('b', {}, num(fmtNum(Math.round(weightOut(sum.wKg, 'kg'))), wUnit()))),
-            h('div', {}, h('small', {}, 'MTOW'), h('b', {}, num(isNum(lim) ? fmtNum(Math.round(weightOut(lim, 'kg'))) : DASH, wUnit()))))),
+            h('div', {}, h('small', {}, 'MTOW'), h('b', {}, num(isNum(lim) ? fmtNum(Math.round(weightOut(lim, 'kg'))) : DASH, wUnit()))),
+            h('div', {}, h('small', { class: am }, est ? 'TOW CG est.' : 'TOW CG'), h('b', {}, num(isNum(cgv) ? cgv.toFixed(1).replace('.', ',') : DASH, isNum(cgv) ? '%' : ''))))),
         h('div', { class: 'hc-g3' },
           cell('V1', String(r.v1), am), cell('VR', String(r.vr), am), cell('V2', String(r.v2), am),
           cell('Flaps', String(r.flap)), cell(est ? 'Trim est.' : 'Trim', isNum(r.trim) ? r.trim.toFixed(1).replace('.', ',') : DASH, am),
@@ -180,9 +186,9 @@ export function buildCards({ store, telemetry }) {
     const sw = (label, on, action) => h('button', { type: 'button', class: `hc-sw ${on ? 'on' : ''}`, disabled: !live, 'aria-pressed': String(!!on), onClick: () => sendXPlane({ a: action }) }, h('span', {}, label), h('i', {}));
     put(go.bd,
       h('div', { class: 'hc-tiles' },
-        tile('ZFW', zv, zu, am), tile('GW', gv, gu, am), tile(T('Combustible', 'Fuel'), isNum(fuel) ? fmtNum(Math.round(weightOut(fuel, 'kg'))) : DASH, isNum(fuel) ? wUnit() : '', am),
+        tile('ZFW', zv, zu, am || (gr.finished ? 'ok' : '')), tile('GW', gv, gu, am || (gr.finished ? 'ok' : '')), tile(T('Combustible', 'Fuel'), isNum(fuel) ? fmtNum(Math.round(weightOut(fuel, 'kg'))) : DASH, isNum(fuel) ? wUnit() : '', am || (gr.fuelDone ? 'ok' : '')),
         tile('MAC ZFW', pct(gr.macZfw), isNum(gr.macZfw) ? '%' : '', 'g'), tile('MAC GW', pct(gr.macGw), isNum(gr.macGw) ? '%' : '', 'g'),
-        tile(T('Pasajeros', 'Passengers'), isNum(pax) ? String(pax) : DASH, '', am)),
+        tile(T('Pasajeros', 'Passengers'), isNum(pax) ? String(pax) : DASH, '', am || (gr.paxDone ? 'ok' : ''))),
       gr.online && gr.finished && gr.lim && !gr.lim.ok ? h('div', { class: 'hc-warn' }, gr.lim.kind === 'cg-missing' ? T('CG de despegue sin datos', 'No takeoff CG data') : gr.lim.kind === 'cg-low' || gr.lim.kind === 'cg-high' ? T('CG fuera de límites', 'CG out of limits') : T('Peso fuera de límites', 'Weight out of limits')) : null,
       h('div', { class: 'hc-gb' }, board, h('div', { class: 'hc-sws' }, sw('GPU', gr.gpu, 'gpu'), sw(T('Calzos', 'Chocks'), gr.chocks, 'chocks'))));
   };
