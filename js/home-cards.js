@@ -26,7 +26,11 @@ const num = (v, u) => [v, u ? h('u', {}, u) : null];
 
 export function buildCards({ store, telemetry }) {
   const root = h('div', { class: 'hc-cards' });
-  let ptab = 'to', wtab = 0, destroyed = false;
+  // Pestañas elegidas (despegue/aterrizaje y aeropuerto del tiempo): se recuerdan para este vuelo al salir y volver
+  const TK = 'efb.homeTabs';
+  const tabsGet = () => { try { const r = JSON.parse(localStorage.getItem(TK) || 'null'); return r && r.k === flightKey(store.get().flight) ? r : {}; } catch { return {}; } };
+  const tabsSet = (o) => { try { localStorage.setItem(TK, JSON.stringify({ ...tabsGet(), ...o, k: flightKey(store.get().flight) })); } catch { /* sin almacenamiento */ } };
+  let ptab = tabsGet().p === 'ld' ? 'ld' : 'to', wtab = 0, wIcao = tabsGet().w || null, destroyed = false;
   const g = { xp: null, cg: null, board: null }; // estado del plugin de Ground y CG real
   const metars = {};
 
@@ -97,7 +101,7 @@ export function buildCards({ store, telemetry }) {
   const paintPerf = () => {
     const gr = ground(), est = !(gr.online && gr.finished), f = flight(), o = ofp();
     const tabs = h('span', { class: 'hc-tabs' }, [['to', T('Despegue', 'Takeoff')], ['ld', T('Aterrizaje', 'Landing')]].map(([k, l]) =>
-      h('button', { type: 'button', class: k === ptab ? 'on' : '', onClick: () => { ptab = k; paintPerf(); } }, l)));
+      h('button', { type: 'button', class: k === ptab ? 'on' : '', onClick: () => { ptab = k; tabsSet({ p: k }); paintPerf(); } }, l)));
     put(pf.hd,h('span', { class: 'hc-t' }, 'Performance Calculator'), tabs);
     const bd = pf.bd; clear(bd);
     const estLink = () => h('a', { class: 'hc-est', href: '#/calculos' }, T('Calcula la performance en la app para que aparezca aquí correctamente', 'Calculate the performance in the app so it shows here correctly'));
@@ -155,8 +159,8 @@ export function buildCards({ store, telemetry }) {
   // ── Weather
   const paintWx = () => {
     const aps = airports();
-    if (wtab >= aps.length) wtab = 0;
-    const tabs = h('span', { class: 'hc-tabs' }, aps.map((a, i) => h('button', { type: 'button', class: i === wtab ? 'on' : '', onClick: () => { wtab = i; paintWx(); } }, a.icao)));
+    { const i = wIcao ? aps.findIndex((x) => x.icao === wIcao) : -1; wtab = i >= 0 ? i : 0; }
+    const tabs = h('span', { class: 'hc-tabs' }, aps.map((a, i) => h('button', { type: 'button', class: i === wtab ? 'on' : '', onClick: () => { wtab = i; wIcao = a.icao; tabsSet({ w: a.icao }); paintWx(); } }, a.icao)));
     put(wx.hd,h('span', { class: 'hc-t' }, 'Weather'), aps.length ? tabs : null);
     const bd = wx.bd, a = aps[wtab]; clear(bd);
     if (!a) { put(bd, h('p', { class: 'hc-empty' }, T('Carga un vuelo para ver el tiempo de sus aeropuertos.', 'Load a flight to see the weather at its airports.')), h('a', { class: 'hc-btn', href: '#/tiempo' }, T('Abrir Weather', 'Open Weather'))); return; }
