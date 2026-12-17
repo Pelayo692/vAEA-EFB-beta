@@ -1075,7 +1075,7 @@ export function mount(root, ctx) {
       const gx = w?.gust && Number.isFinite(hdg) && w.dir !== null ? Math.abs(Math.round(w.gust * Math.sin(((w.dir - hdg) * Math.PI) / 180))) : null, worstX = Math.max(xw || 0, gx || 0);
       if (xw !== null || gx !== null) for (const f of windFlags(T, { phase: phaseOf(ap.role), cond: condFromWx(m.wx), rwy, xw: worstX, tail: tw ?? 0, vis: m.vis_m })) warns.push(`${ap.icao}: ${f.text}.`);
       if (m.category === 'IFR' || m.category === 'LIFR') warns.push(T(`${ap.icao}: condiciones ${m.category}.`, `${ap.icao}: ${m.category} conditions.`));
-      const plan = ap.a?.atisLetter, cur = info?.code;
+      const plan = ap.a?.atisLetter, cur = rwyInfo(ap)?.code;
       if (plan && cur && plan !== cur) warns.push(T(`${ap.icao}: el ATIS ha pasado de ${plan} a ${cur} desde el plan.`, `${ap.icao}: ATIS changed from ${plan} to ${cur} since the plan.`));
       wxRows.push(row(h('b', {}, ap.icao), rwy || '–', windTxt(m), visTxt(m), m.ceiling_ft === null || m.ceiling_ft === undefined ? '–' : fmtNum(m.ceiling_ft), m.temp === null ? '–' : `${m.temp}/${m.dew ?? '–'}`, m.qnh_hpa ? String(m.qnh_hpa) : '–', xw === null ? '–' : String(xw), tw === null ? '–' : tw >= 0 ? T(`cola ${tw}`, `tail ${tw}`) : T(`cara ${-tw}`, `head ${-tw}`)));
       rawLines.push(h('div', {}, raw));
