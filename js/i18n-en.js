@@ -3,6 +3,11 @@
 export const EN = {
   // De-icing y anti-icing se escriben igual en los dos idiomas: sin esto, el «De» se traducía como «Of» («Of-icing»).
   'De-icing': 'De-icing', 'de-icing': 'de-icing', 'Anti-icing': 'Anti-icing', 'anti-icing': 'anti-icing',
+  'Código de acceso': 'Access code', 'Código de Hoppie': 'Hoppie code', 'Indicativo': 'Callsign',
+  'Se pide gratis en hoppie.nl/acars (Get Logon Code) con tu nombre y un correo. Se guarda solo en este dispositivo.': 'Request it for free at hoppie.nl/acars (Get Logon Code) with your name and an email. It is stored only on this device.',
+  'Con él te encuentran otros pilotos. Si lo dejas vacío se usa el del vuelo cargado.': 'Other pilots reach you with it. If left empty, the loaded flight callsign is used.',
+  'Comprobar conexión con Hoppie': 'Check Hoppie connection', 'Falta el código o el indicativo.': 'The code or the callsign is missing.',
+  'Conectado con Hoppie.': 'Connected to Hoppie.', 'No se pudo conectar con Hoppie.': 'Could not reach Hoppie.',
   'Modo streamer': 'Streamer mode',
   'Ocultar mi nombre': 'Hide my name',
   'Con el modo streamer activo no se ve tu nombre en ninguna pantalla de la EFB: se muestra tu código de piloto (AEA0001...). Útil para compartir pantalla o hacer streaming.': 'With streamer mode on, your name is not shown anywhere in the EFB: it shows your pilot code (AEA0001...). Useful for screen sharing or streaming.',

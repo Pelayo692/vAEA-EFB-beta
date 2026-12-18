@@ -12,6 +12,8 @@ const DEFAULTS = {
     weight: 'kg',           // kg | lb
     pressure: 'hpa',        // hpa | inhg
     simbriefUser: '',
+    hoppieCode: '',         // código de acceso a Hoppie's ACARS (solo en este dispositivo)
+    hoppieCall: '',         // indicativo para Hoppie; vacío = el del vuelo
     landingN: '10',         // media de aterrizajes en el perfil: 5 | 10 | 20 | all
     telemetryMode: isDesktopDevice() ? 'off' : 'cloud',   // off | demo | cloud | bridge (en móvil y tablet, por defecto la nube)
     bridgeUrl: '',

@@ -10,6 +10,7 @@ import { getAccessToken } from '../auth.js';
 import { isDesktopDevice } from '../device.js';
 import { loadPerfDb, importPerfFile, perfMeta, getFcom } from '../perfdb.js';
 import { streamerOn, shownName, shownId } from '../streamer.js';
+import { hoppieCfg, hoppiePoll } from '../hoppie.js';
 
 export function mount(root, ctx) {
   const { store, session } = ctx;
@@ -79,6 +80,20 @@ export function mount(root, ctx) {
     add('vuelo', panel('SimBrief', h('div', { class: 'stack' },
       field('Usuario de SimBrief', sb, { hint: 'Es el alias de Navigraph o el ID numérico que ves en SimBrief → Ajustes de la cuenta. Se recuerda en este dispositivo y el plan se carga solo al despachar en vAMSYS.' }),
       h('div', { class: 'row' }, test))));
+
+    // Hoppie's ACARS (mensajes entre pilotos)
+    const hpCode = textInput(streamerOn() ? '••••' : s.hoppieCode, { placeholder: 'Código de acceso', onInput: (e) => { if (!streamerOn()) store.setSettings({ hoppieCode: e.target.value.trim() }); } }); hpCode.type = 'password'; hpCode.autocomplete = 'off'; if (streamerOn()) hpCode.disabled = true;
+    const hpCall = textInput(s.hoppieCall, { upper: true, maxlength: 8, placeholder: store.get().flight?.callsign || 'MAV1234', onInput: (e) => store.setSettings({ hoppieCall: e.target.value.trim().toUpperCase() }) });
+    const hpMsg = h('div', { class: 'muted' });
+    const hpTest = h('button', { class: 'btn', type: 'button', onClick: async () => {
+      hpTest.disabled = true; hpMsg.textContent = '';
+      if (!hoppieCfg().ready) hpMsg.textContent = 'Falta el código o el indicativo.';
+      else { await new Promise((r) => setTimeout(r, 0)); const st = await hoppiePoll({ force: true }); hpMsg.textContent = st.state === 'ok' ? 'Conectado con Hoppie.' : st.state === 'blocked' ? 'No se pudo conectar con Hoppie.' : `Hoppie responde: ${st.msg || 'espera unos segundos y prueba otra vez'}`; }
+      hpTest.disabled = false; } }, 'Comprobar conexión con Hoppie');
+    add('vuelo', panel('Hoppie ACARS', h('div', { class: 'stack' },
+      field('Código de Hoppie', hpCode, { hint: 'Se pide gratis en hoppie.nl/acars (Get Logon Code) con tu nombre y un correo. Se guarda solo en este dispositivo.' }),
+      field('Indicativo', hpCall, { hint: 'Con él te encuentran otros pilotos. Si lo dejas vacío se usa el del vuelo cargado.' }),
+      h('div', { class: 'row' }, hpTest), hpMsg)));
 
     // Simulador
     const desktop = isDesktopDevice();

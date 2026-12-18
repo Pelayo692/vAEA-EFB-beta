@@ -3080,3 +3080,7 @@ body:has(.fwd-ghost) { cursor: grabbing; user-select: none; }
 .ac-cdu { font-size: 13px; color: var(--muted); }
 .ac-cdu.on { color: var(--ok); font-weight: 700; }
 .ac-msg .btn { min-height: 38px; padding: 0 12px; }
+
+.ac-tag[data-kind="pilot"] { background: #7a72a8; color: #fff; }
+.ac-ta { width: 100%; resize: vertical; font: inherit; min-height: 64px; }
+.ac-icao.ac-call { width: 220px; }

@@ -14,11 +14,13 @@ import { installSimGuard } from './simguard.js';
 import { installSimKeys, installSimDrag, installSimSelect } from './simkeys.js';
 import { needsLock, showLock } from './lock.js';
 import { startAcarsWatch } from './acarswatch.js';
+import { startHoppie } from './hoppie.js';
 
 const root = document.getElementById('root');
 installSimGuard();
 installSimKeys();
 startAcarsWatch();
+startHoppie();
 installSimDrag();
 installSimSelect();
 
