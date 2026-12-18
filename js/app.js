@@ -13,10 +13,12 @@ import { shownName } from './streamer.js';
 import { installSimGuard } from './simguard.js';
 import { installSimKeys, installSimDrag, installSimSelect } from './simkeys.js';
 import { needsLock, showLock } from './lock.js';
+import { startLoadsheetWatch } from './loadsheet.js';
 
 const root = document.getElementById('root');
 installSimGuard();
 installSimKeys();
+startLoadsheetWatch();
 installSimDrag();
 installSimSelect();
 

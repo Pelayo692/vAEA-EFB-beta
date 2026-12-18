@@ -1,11 +1,10 @@
 // Sección «Ground» de la app Zibo: diagrama cenital del B737-800 con puertas y equipos de handling que se pueden accionar.
 import { h, svg, toast } from '../util.js';
 import { panel, note } from '../ui.js';
-import { watchXPlane, sendXPlane, acarsState, sendAcars } from '../xplane.js';
+import { watchXPlane, sendXPlane } from '../xplane.js';
 import { lang } from '../i18n.js';
 import { weightOut, wUnit } from '../fmt.js';
 import { store } from '../store.js';
-import { boardingFinished, buildLoadsheet } from '../acars.js';
 import { callDeice } from '../deice.js';
 
 const T = (es, en) => (lang === 'en' ? en : es);
@@ -34,7 +33,6 @@ const STAB_R = 'M329 500L404 536L406 548L329 534Z';
 export function buildGround(flight) {
   const root = h('div', { class: 'gd' });
   const refs = { eq: {}, door: {} };
-  let prevBoard = null; // para detectar el fin del embarque y mandar la hoja de carga por ACARS
   let stop = null;
 
   const act = async (msg, okText) => {
@@ -270,17 +268,6 @@ export function buildGround(flight) {
     refs.fuelTxt.replaceChildren(h('b', {}, kg(f.total)), f.req > 0 ? h('span', { class: 'muted' }, ` → ${kg(f.req)} ${T('pedidos', 'requested')}`) : '', f.truck ? h('span', { class: 'gd-truck' }, ` · ${T('camión en el avión', 'truck at the aircraft')}`) : '');
     refs.cat = s.catering;
     if (s.board) {
-      if (boardingFinished(prevBoard, s.board)) {
-        const board = s.board, weightKg = s.weight, fuelKg = f.total;
-        prevBoard = s.board;
-        (async () => {
-          const a = await acarsState(); // CG real del plugin AEA ACARS (independiente de AEA Ground)
-          const msg = buildLoadsheet({ flight, board, weightKg, fuelKg, cgMac: a?.cg, cgZ: a?.cgZ, tanks: a?.tanks });
-          sendAcars({ from: msg.from, title: msg.title, callsign: msg.callsign, text: msg.text });
-        })();
-        toast(T('ACARS: hoja de carga final enviada a la CDU.', 'ACARS: final loadsheet sent to the CDU.'), 'ok');
-      }
-      prevBoard = s.board;
       refs.paintBoard(s.board);
     }
     refs.paintUplink(s.uplink);
