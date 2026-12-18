@@ -711,7 +711,7 @@ function takeoffScreen(flight, settings) {
   let last = null;
   let restoring = false, calculatedFlag = false;
   // Resumen del último cálculo para la pantalla de inicio (la tarjeta Performance lo lee; no hace falta recalcular).
-  const sumTO = () => (last ? { rwy: last.rwy, tora: last.tora, wKg: last.wKg, cg: ok(last.cg) ? last.cg : null,
+  const sumTO = () => (last ? { icao: icaoNow() || null, rwy: last.rwy, tora: last.tora, wKg: last.wKg, cg: ok(last.cg) ? last.cg : null,
     ...Object.fromEntries(['ATM', 'FULL'].map((m) => [m, last[m] ? { v1: last[m].v1, vr: last[m].vr, v2: last[m].v2, flap: last[m].flap, trim: last[m].trim, sel: last[m].sel || null, der: last[m].derate || null, limitKg: Number.isFinite(last[m].limitKg) ? last[m].limitKg : null } : null])) } : null);
   const saveCurrent = (flag = calculatedFlag) => savePerf(flight, 'takeoff', I, S, flag, { tmode, sum: flag ? sumTO() : null }, u);
 
@@ -940,7 +940,7 @@ function landingScreen(flight, settings, enroute) {
   let showRwy = true; // el botón Rwy Graphic muestra u oculta el gráfico de la pista
   let selAb = null; // autofreno seleccionado en la tabla; si no hay, manda el recomendado
   let restoring = false, calculatedFlag = false;
-  const sumLD = () => (last?.r ? { rwy: I.rwy.value, lda: val(I.lda), wKg: val(I.w) ? (u === 'lb' ? C.conv.lbToKg(val(I.w)) : val(I.w)) : null, vref: last.r.vref, vtab: last.r.vrefTab, vadd: last.r.add, vbase: last.r.vrefBase, flap: last.r.flap ?? S.flap.value, ab: last.r.ab || null } : null);
+  const sumLD = () => (last?.r ? { icao: icaoNow() || null, rwy: I.rwy.value, lda: val(I.lda), wKg: val(I.w) ? (u === 'lb' ? C.conv.lbToKg(val(I.w)) : val(I.w)) : null, vref: last.r.vref, vtab: last.r.vrefTab, vadd: last.r.add, vbase: last.r.vrefBase, flap: last.r.flap ?? S.flap.value, ab: last.r.ab || null } : null);
   const saveCurrent = (flag = calculatedFlag) => savePerf(flight, kind, I, S, flag, { selAb, showRwy, sum: flag ? sumLD() : null }, u);
   const hint = () => h('div', { class: 'opt-empty' }, T('Pulsa CALC para calcular.', 'Press CALC to calculate.'));
   let calcEl = null; // botón CALC: resaltado mientras hay datos sin calcular

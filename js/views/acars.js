@@ -5,7 +5,8 @@ import { note } from '../ui.js';
 import { lang } from '../i18n.js';
 import { store } from '../store.js';
 import { fetchMetars, fetchTafs } from '../wx.js';
-import { buildWeather, hhmmZ, unreadCount } from '../acars.js';
+import { buildWeather, buildOooi, buildLoadsheet, hhmmZ, unreadCount } from '../acars.js';
+import { watchXPlane, acarsState } from '../xplane.js';
 import { postAcars, resendAcars, removeAcars, clearAcars, readAllAcars } from '../acarsbox.js';
 
 const T = (es, en) => (lang === 'en' ? en : es);
@@ -13,7 +14,28 @@ const KIND = { loadsheet: ['Hoja de carga', 'Loadsheet'], oooi: ['OOOI', 'OOOI']
 
 export function buildAcars() {
   const root = h('div', { class: 'stack acars ac' });
-  let icao = null, busy = false, filter = 'all', sure = false;
+  let icao = null, busy = false, filter = 'all', sure = false, gx = null;
+  const stopGx = watchXPlane((x) => { gx = x; });
+
+  // Envío manual de cada tipo de mensaje (para probarlos): llevan un identificador propio, así no chocan con los automáticos
+  async function manual(kind) {
+    if (busy) return;
+    busy = true; paint();
+    try {
+      const f = store.get().flight, now = Date.now(), s = gx?.online ? gx.state : null;
+      let msg;
+      if (kind === 'LS') {
+        const a = await acarsState(), o = f?.ofp, uk = o?.units === 'lb' ? 0.45359237 : 1;
+        const planGw = o?.weights?.zfw != null && o?.fuel?.ramp != null ? (o.weights.zfw + o.fuel.ramp) * uk : null;
+        msg = buildLoadsheet({ flight: f, board: s?.board || { pax: o?.weights?.pax ?? 0, cargo: 0 }, weightKg: s?.weight ?? planGw, fuelKg: s?.fuel?.total ?? (o?.fuel?.ramp != null ? o.fuel.ramp * uk : null), cgMac: a?.cg, cgZ: a?.cgZ, tanks: a?.tanks, at: now });
+        msg.id = `ls-m${now}`;
+      } else {
+        msg = buildOooi({ kind, key: `m${now}`, flight: f, at: now, fuelKg: s?.fuel?.total ?? null });
+      }
+      const r = await postAcars(msg);
+      toast(r.sent ? T('Enviado a la CDU.', 'Sent to the CDU.') : T('Guardado en ACARS (CDU no conectada).', 'Saved in ACARS (CDU not connected).'), r.sent ? 'ok' : 'warn');
+    } finally { busy = false; paint(); }
+  }
 
   const airports = () => {
     const f = store.get().flight;
@@ -56,6 +78,12 @@ export function buildAcars() {
     clear(root);
     root.append(
       h('section', { class: 'panel' }, h('div', { class: 'panel-b stack' },
+        h('h2', {}, T('Mandar un mensaje a la CDU', 'Send a message to the CDU')),
+        h('div', { class: 'ac-row' },
+          h('button', { type: 'button', class: 'btn', disabled: busy, onClick: () => manual('LS') }, T('Hoja de carga', 'Loadsheet')),
+          ...['OUT', 'OFF', 'ON', 'IN'].map((k) => h('button', { type: 'button', class: 'btn', disabled: busy, onClick: () => manual(k) }, k)))),
+      ),
+      h('section', { class: 'panel' }, h('div', { class: 'panel-b stack' },
         h('h2', {}, T('Pedir el tiempo', 'Request weather')),
         h('div', { class: 'ac-row' },
           ...aps.map((a) => h('button', { type: 'button', class: `ac-chip${icao === a ? ' on' : ''}`, onClick: () => { icao = a; paint(); } }, a)),
@@ -76,6 +104,6 @@ export function buildAcars() {
 
   paint();
   const off = store.subscribe((_s, keys) => { if (keys.includes('acars')) paint(); });
-  root.cleanup = () => off();
+  root.cleanup = () => { off(); stopGx(); };
   return root;
 }

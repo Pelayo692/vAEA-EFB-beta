@@ -122,7 +122,7 @@ export function buildCards({ store, telemetry }) {
           r = { v1: pr.v1, vr: pr.vr, v2: pr.v2, flap: pr.flaps || DASH, trim: null, sel: null, limitKg: isNum(pr.maxWeight) ? pr.maxWeight * uk : null };
         }
       }
-      const icao = f?.dep?.icao || DASH, nm = o?.origin?.name || '';
+      const pl = f?.dep?.icao, icao = (sum?.icao && sc?.extra?.sum ? sum.icao : pl) || DASH, nm = icao === pl ? (o?.origin?.name || '') : '';
       if (!r) { put(bd, h('div', { class: 'hc-ap' }, h('b', {}, icao), h('small', {}, nm)), h('p', { class: 'hc-empty' }, T('Calcula la performance en la app para que aparezca aquí correctamente.', 'Calculate the performance in the app so it shows here correctly.')), open(T('Abrir Performance', 'Open Performance'))); return; }
       const lim = isNum(r.limitKg) ? r.limitKg : (o?.weights?.maxTowLimit ?? o?.weights?.maxTow);
       const am = est ? 'am' : '';
@@ -148,7 +148,7 @@ export function buildCards({ store, telemetry }) {
         const tl = o?.tlr?.landing, pr = tl?.runways?.find((x) => x.ident === tl.planned) || tl?.runways?.[0], uk = o?.units === 'lb' ? 0.45359237 : 1;
         if (pr) sum = { rwy: pr.ident, lda: isNum(pr.lengthFt) ? pr.lengthFt * 0.3048 : null, wKg: (tl.plannedWeight ?? o?.weights?.ldw) != null ? (tl.plannedWeight ?? o.weights.ldw) * uk : null, vref: null, flap: pr.flaps || DASH, ab: null };
       }
-      const icao = f?.arr?.icao || DASH, nm = o?.destination?.name || '';
+      const pl = f?.arr?.icao, icao = (sum?.icao && sc?.extra?.sum ? sum.icao : pl) || DASH, nm = icao === pl ? (o?.destination?.name || '') : '';
       if (!sum) { put(bd, h('div', { class: 'hc-ap' }, h('b', {}, icao), h('small', {}, nm)), h('p', { class: 'hc-empty' }, T('Calcula la performance en la app para que aparezca aquí correctamente.', 'Calculate the performance in the app so it shows here correctly.')), open(T('Abrir Performance', 'Open Performance'))); return; }
       put(bd, 
         est ? estLink() : null,
