@@ -50,15 +50,21 @@ export function buildLoadsheet({ flight = null, board = {}, weightKg = null, fue
   const trim = num(flight?.trim) ?? num(flight?.ofp?.trim) ?? num(flight?.ofp?.weights?.trim);
   const callsign = String(flight?.callsign || '').trim();
   const dep = flight?.dep?.icao || '', arr = flight?.arr?.icao || '';
+  // Formato «clásica tabular» (22 columnas): etiqueta a la izquierda, valor alineado a la derecha, entre dos rayas
+  const W = 22, rule = '-'.repeat(W);
+  const row = (label, value) => `${label}${' '.repeat(Math.max(1, W - label.length - value.length))}${value}`;
   const lines = [
     'FINAL LOADSHEET',
-    ...(callsign || dep ? [`${callsign}${dep && arr ? ` ${dep}-${arr}` : ''}`.trim()] : []),
-    ...(zfw != null ? [`ZFW ${kg(zfw)} KG`] : []),
-    ...(tow != null ? [`TOW ${kg(tow)} KG${towCg != null ? ` CG ${towCg.toFixed(1)}` : ''}`] : []),
-    ...(fuel != null ? [`FUEL ${kg(fuel)} KG`] : []),
-    ...(trim != null ? [`TRIM ${trim.toFixed(1)}`] : []),
-    `PAX ${Math.round(num(board.pax) ?? 0)}`,
-    `CARGO ${kg(num(board.cargo) ?? 0)} KG`,
+    ...(callsign || dep ? [`${callsign}${dep && arr ? `  ${dep}-${arr}` : ''}`.trim()] : []),
+    rule,
+    ...(zfw != null ? [row('ZFW', `${kg(zfw)} KG`)] : []),
+    ...(tow != null ? [row('TOW', `${kg(tow)} KG`)] : []),
+    ...(towCg != null ? [row('TOW CG', `${towCg.toFixed(1)} %`)] : []),
+    ...(fuel != null ? [row('FUEL', `${kg(fuel)} KG`)] : []),
+    ...(trim != null ? [row('TRIM', trim.toFixed(1))] : []),
+    row('PAX', String(Math.round(num(board.pax) ?? 0))),
+    row('CARGO', `${kg(num(board.cargo) ?? 0)} KG`),
+    rule,
     'BOARDING COMPLETE',
   ];
   return {
