@@ -3005,8 +3005,8 @@ body:has(.fwd-ghost) { cursor: grabbing; user-select: none; }
 .hc-pg { grid-column: 1 / -1; height: 5px; border-radius: 3px; background: rgba(255,255,255,.14); overflow: hidden; }
 .hc-pg i { display: block; height: 100%; background: #2fa86b; }
 .hc-bo.run .hc-pg i { background: #e8a100; }
-.hc-sws { display: grid; gap: 4px; }
-.hc-sw { display: flex; justify-content: space-between; align-items: center; border: 0; background: none; color: #fff; font: inherit; font-size: 14px; font-weight: 500; padding: 4px 2px; cursor: pointer; }
+.hc-sws { display: grid; gap: 1px; }
+.hc-sw { display: flex; justify-content: space-between; align-items: center; border: 0; background: none; color: #fff; font: inherit; font-size: 14px; font-weight: 500; padding: 3px 2px; cursor: pointer; }
 .hc-sw:disabled { opacity: .45; cursor: default; }
 .hc-sw i { width: 38px; height: 22px; border-radius: 11px; background: rgba(255,255,255,.22); position: relative; display: block; }
 .hc-sw i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .15s; }

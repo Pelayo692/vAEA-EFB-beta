@@ -78,7 +78,7 @@ export function buildCards({ store, telemetry }) {
     const planFuelKg = isNum(flight()?.ofp?.fuel?.ramp) ? flight().ofp.fuel.ramp * (flight().ofp.units === 'lb' ? 0.45359237 : 1) : null;
     const fuelDone = fuel != null && ((planFuelKg != null && Math.abs(fuel - planFuelKg) <= Math.max(50, planFuelKg * 0.01)) || (s.fuel?.req > 0 && !s.fuel?.truck && fuel >= s.fuel.req - 20));
     const paxDone = !!b && b.paxTarget > 0 && (b.pax ?? 0) >= b.paxTarget && !b.active;
-    return { online: true, fuelDone, paxDone, s, gw, fuel, zfw, macGw, macZfw, b, finished, pct, pax: b ? Math.round(b.pax ?? 0) : null, gpu: !!s.gpu?.on, chocks: !!s.chocks, towKg, towCg, lim };
+    return { online: true, fuelDone, paxDone, s, gw, fuel, zfw, macGw, macZfw, b, finished, pct, pax: b ? Math.round(b.pax ?? 0) : null, gpu: !!s.gpu?.on, chocks: !!s.chocks, asu: !!s.asu, towKg, towCg, lim };
   };
 
   // ── Flight Info
@@ -225,7 +225,7 @@ export function buildCards({ store, telemetry }) {
         tile('MAC ZFW', pct(gr.macZfw), isNum(gr.macZfw) ? '%' : '', 'g'), tile('MAC GW', pct(gr.macGw), isNum(gr.macGw) ? '%' : '', 'g'),
         tile(T('Pasajeros', 'Passengers'), isNum(pax) ? String(pax) : DASH, '', cp ? 'ok' : am || (gr.paxDone ? 'ok' : ''))),
       gr.online && gr.finished && gr.lim && !gr.lim.ok ? h('div', { class: 'hc-warn' }, gr.lim.kind === 'cg-missing' ? T('CG de despegue sin datos', 'No takeoff CG data') : gr.lim.kind === 'cg-low' || gr.lim.kind === 'cg-high' ? T('CG fuera de límites', 'CG out of limits') : T('Peso fuera de límites', 'Weight out of limits')) : null,
-      h('div', { class: 'hc-gb' }, board, h('div', { class: 'hc-sws' }, sw('GPU', gr.gpu, 'gpu'), sw(T('Calzos', 'Chocks'), gr.chocks, 'chocks'))));
+      h('div', { class: 'hc-gb' }, board, h('div', { class: 'hc-sws' }, sw('GPU', gr.gpu, 'gpu'), sw('ASU', gr.asu, 'asu'), sw(T('Calzos', 'Chocks'), gr.chocks, 'chocks'))));
   };
 
   const paintAll = () => { if (destroyed) return; paintFlight(); paintPerf(); paintWx(); paintGround(); };
