@@ -78,7 +78,7 @@ export function buildCards({ store, telemetry }) {
     const planFuelKg = isNum(flight()?.ofp?.fuel?.ramp) ? flight().ofp.fuel.ramp * (flight().ofp.units === 'lb' ? 0.45359237 : 1) : null;
     const fuelDone = fuel != null && ((planFuelKg != null && Math.abs(fuel - planFuelKg) <= Math.max(50, planFuelKg * 0.01)) || (s.fuel?.req > 0 && !s.fuel?.truck && fuel >= s.fuel.req - 20));
     const paxDone = !!b && b.paxTarget > 0 && (b.pax ?? 0) >= b.paxTarget && !b.active;
-    return { online: true, fuelDone, paxDone, s, gw, fuel, zfw, macGw, macZfw, b, finished, pct, pax: b ? Math.round(b.pax ?? 0) : null, gpu: !!(s.gpu?.on || s.gpu?.avail), chocks: !!s.chocks, towKg, towCg, lim };
+    return { online: true, fuelDone, paxDone, s, gw, fuel, zfw, macGw, macZfw, b, finished, pct, pax: b ? Math.round(b.pax ?? 0) : null, gpu: !!s.gpu?.on, chocks: !!s.chocks, towKg, towCg, lim };
   };
 
   // ── Flight Info
