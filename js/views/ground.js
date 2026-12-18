@@ -251,7 +251,7 @@ export function buildGround(flight) {
       const r = s.doors?.[id] || 0;
       refs.door[id].classList.toggle('open', r > 0); refs.door[id].classList.toggle('moving', r > 0 && r < 0.99);
     }
-    refs.eq.gpu.classList.toggle('on', !!s.gpu.on);
+    refs.eq.gpu.classList.toggle('on', !!(s.gpu.on || s.gpu.avail)); // el Zibo conecta la GPU solo y a veces solo enciende «GRD POWER AVAILABLE»
     refs.eq.chocks.classList.toggle('on', !!s.chocks);
     refs.chockBtn?.setAttribute('aria-pressed', String(!!s.chocks));
     if (refs.chockBtn) refs.chockBtn.textContent = s.chocks ? T('Quitar calzos y conos', 'Remove chocks and cones') : T('Poner calzos y conos', 'Place chocks and cones');
@@ -278,7 +278,7 @@ export function buildGround(flight) {
     const open = DOORS.filter(([id]) => (s.doors?.[id] || 0) > 0).map(([, , , l]) => l);
     refs.list.replaceChildren(
       row(T('Puertas', 'Doors'), open.length > 0, `${open.length} ${T('abiertas', 'open')}`, T('Todas cerradas', 'All closed'), true),
-      row(T('GPU', 'GPU'), s.gpu.on, T('Conectado', 'Connected'), T('Retirado', 'Removed')),
+      row(T('GPU', 'GPU'), !!(s.gpu.on || s.gpu.avail), T('Conectado', 'Connected'), T('Retirado', 'Removed')),
       row(T('Calzos y conos', 'Chocks and cones'), s.chocks, T('Puestos', 'In place'), T('Quitados', 'Removed')),
       row(T('Aire de arranque (ASU)', 'Air start (ASU)'), !!s.asu, T('Conectado', 'Connected'), T('Retirado', 'Removed')),
       row(T('Camión de combustible', 'Fuel truck'), f.truck, T('En el avión', 'At the aircraft'), T('Retirado', 'Away')),
