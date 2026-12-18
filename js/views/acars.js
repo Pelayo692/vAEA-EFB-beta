@@ -5,7 +5,7 @@ import { note } from '../ui.js';
 import { lang } from '../i18n.js';
 import { store } from '../store.js';
 import { fetchMetars, fetchTafs } from '../wx.js';
-import { buildWeather, buildOooi, buildLoadsheet, hhmmZ, unreadCount } from '../acars.js';
+import { buildWeather, buildOooi, buildLoadsheet, buildPrelim, hhmmZ, unreadCount } from '../acars.js';
 import { watchXPlane, acarsState } from '../xplane.js';
 import { postAcars, resendAcars, removeAcars, clearAcars, readAllAcars } from '../acarsbox.js';
 
@@ -24,7 +24,10 @@ export function buildAcars() {
     try {
       const f = store.get().flight, now = Date.now(), s = gx?.online ? gx.state : null;
       let msg;
-      if (kind === 'LS') {
+      if (kind === 'PLS') {
+        msg = buildPrelim({ flight: f, key: `m${now}`, at: now });
+        if (!msg) { toast(T('Carga un plan de SimBrief para la preliminar.', 'Load a SimBrief plan for the preliminary.'), 'warn'); return; }
+      } else if (kind === 'LS') {
         const a = await acarsState(), o = f?.ofp, uk = o?.units === 'lb' ? 0.45359237 : 1;
         const planGw = o?.weights?.zfw != null && o?.fuel?.ramp != null ? (o.weights.zfw + o.fuel.ramp) * uk : null;
         msg = buildLoadsheet({ flight: f, board: s?.board || { pax: o?.weights?.pax ?? 0, cargo: 0 }, weightKg: s?.weight ?? planGw, fuelKg: s?.fuel?.total ?? (o?.fuel?.ramp != null ? o.fuel.ramp * uk : null), cgMac: a?.cg, cgZ: a?.cgZ, tanks: a?.tanks, at: now });
@@ -80,6 +83,7 @@ export function buildAcars() {
       h('section', { class: 'panel' }, h('div', { class: 'panel-b stack' },
         h('h2', {}, T('Mandar un mensaje a la CDU', 'Send a message to the CDU')),
         h('div', { class: 'ac-row' },
+          h('button', { type: 'button', class: 'btn', disabled: busy, onClick: () => manual('PLS') }, T('Preliminar', 'Preliminary')),
           h('button', { type: 'button', class: 'btn', disabled: busy, onClick: () => manual('LS') }, T('Hoja de carga', 'Loadsheet')),
           ...['OUT', 'OFF', 'ON', 'IN'].map((k) => h('button', { type: 'button', class: 'btn', disabled: busy, onClick: () => manual(k) }, k)))),
       ),

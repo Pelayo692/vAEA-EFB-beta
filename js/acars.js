@@ -28,6 +28,29 @@ const rule = () => '-'.repeat(W);
 const row = (label, value) => `${label} ${'.'.repeat(Math.max(1, W - label.length - value.length - 2))} ${value}`;
 const bar = (title) => `= ${title} ${'='.repeat(Math.max(2, W - title.length - 3))}`;
 
+/** Hoja de carga PRELIMINAR: lo previsto en el plan de SimBrief (pesos y combustible), antes de que acabe el embarque. Sin CG: aún no se conoce. */
+export function buildPrelim({ flight = null, key = '', at = Date.now() } = {}) {
+  const o = flight?.ofp;
+  if (!o) return null;
+  const uk = o.units === 'lb' ? 0.45359237 : 1, kgv = (v) => (num(v) == null ? null : num(v) * uk);
+  const zfw = kgv(o.weights?.zfw), tow = kgv(o.weights?.tow), fuel = kgv(o.fuel?.ramp), cargo = kgv(o.weights?.cargo), pax = num(o.weights?.pax ?? flight?.pax);
+  const callsign = String(flight?.callsign || '').trim(), dep = flight?.dep?.icao || '', arr = flight?.arr?.icao || '';
+  const lines = [
+    bar('PRELIM LOADSHEET'),
+    ...(callsign && dep && arr ? [row(callsign, `${dep}-${arr}`)] : callsign || dep ? [`${callsign} ${dep}`.trim()] : []),
+    rule(),
+    ...(zfw != null ? [row('ZFW', `${kg(zfw)} KG`)] : []),
+    ...(tow != null ? [row('TOW', `${kg(tow)} KG`)] : []),
+    ...(fuel != null ? [row('FUEL', `${kg(fuel)} KG`)] : []),
+    ...(pax != null ? [row('PAX', String(Math.round(pax)))] : []),
+    ...(cargo != null ? [row('CARGO', `${kg(cargo)} KG`)] : []),
+    rule(),
+    'PLAN VALUES',
+    'FINAL TO FOLLOW',
+  ];
+  return { id: `pls-${key}`, kind: 'loadsheet', from: 'OPS', title: 'PRELIM LOADSHEET', at, read: false, callsign, dep, arr, text: lines.join('\n') };
+}
+
 export function buildLoadsheet({ flight = null, board = {}, weightKg = null, fuelKg = null, cgMac = null, cgZ = null, tanks = null, at = Date.now() } = {}) {
   const gross = num(weightKg), fuel = num(fuelKg);
   const zfw = gross != null && fuel != null ? gross - fuel : null;

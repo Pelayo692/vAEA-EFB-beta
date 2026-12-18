@@ -1,7 +1,7 @@
 // ACARS automático: hoja de carga al acabar el embarque y mensajes OOOI (salida, despegue, aterrizaje, llegada).
 // Funciona esté la pantalla que esté abierta. Todo va a la bandeja ACARS y, si el plugin AEA ACARS contesta, también a la CDU del Zibo.
 import { watchXPlane, acarsState } from './xplane.js';
-import { boardingFinished, buildLoadsheet, buildOooi } from './acars.js';
+import { boardingFinished, buildLoadsheet, buildOooi, buildPrelim } from './acars.js';
 import { postAcars } from './acarsbox.js';
 import { store, flightKey } from './store.js';
 import { telemetry } from './telemetry.js';
@@ -17,6 +17,11 @@ async function onGround(x) {
   const board = s?.board;
   if (!board) return;
   const was = prev; prev = board;
+  // Al empezar el embarque sale la hoja preliminar con lo previsto en el plan
+  if (board.active && !was?.active && !boardingFinished(was, board)) {
+    const f = store.get().flight, pm = f ? buildPrelim({ flight: f, key: flightKey(f) }) : null;
+    if (pm) { const r = await postAcars(pm); if (r.added && r.sent) toast(T('ACARS: hoja de carga preliminar enviada a la CDU.', 'ACARS: preliminary loadsheet sent to the CDU.'), 'ok'); }
+  }
   if (!boardingFinished(was, board)) return;
   const a = await acarsState(); // CG real del plugin AEA ACARS
   const msg = buildLoadsheet({ flight: store.get().flight, board, weightKg: s.weight, fuelKg: s.fuel?.total, cgMac: a?.cg, cgZ: a?.cgZ, tanks: a?.tanks });
