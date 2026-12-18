@@ -28,7 +28,7 @@ async function connect(params, { opaque = false } = {}) {
   }
 }
 
-const clean = (t) => String(t).toUpperCase().replace(/[{}]/g, '(').replace(/\s+/g, ' ').trim();
+const clean = (t, up = true) => { const x = String(t).replace(/[{}]/g, '(').replace(/\s+/g, ' ').trim(); return up ? x.toUpperCase() : x; };
 
 /** Mensajes de una respuesta de consulta: «ok {DE tipo {texto}} {DE tipo {texto}}». */
 export function parsePoll(text) {
@@ -60,10 +60,11 @@ export async function hoppiePoll({ force = false } = {}) {
 /** Manda un mensaje (telex por defecto) a otro indicativo. Devuelve { ok, unconfirmed?, error? }. */
 export async function hoppieSend(to, text, type = 'telex') {
   const { code, call, ready } = hoppieCfg();
-  const dest = String(to || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, ''), body = clean(text);
+  const kind = String(type || 'telex').toLowerCase().replace(/[^a-z]/g, '') || 'telex';
+  const dest = String(to || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, ''), body = clean(text, kind === 'telex'); // las peticiones al servidor (metar, taf…) van como las espera Hoppie
   if (!ready) return { ok: false, error: 'config' };
   if (!dest || !body) return { ok: false, error: 'empty' };
-  const r = await connect({ logon: code, from: call, to: dest, type: String(type || 'telex').toLowerCase().replace(/[^a-z]/g, '') || 'telex', packet: body }, { opaque: true });
+  const r = await connect({ logon: code, from: call, to: dest, type: kind, packet: body }, { opaque: true });
   if (r.blocked) return { ok: false, error: 'blocked' };
   if (!r.unconfirmed && !/^ok/i.test(r.text)) return { ok: false, error: r.text.replace(/^error\s*/i, '').replace(/[{}]/g, '') };
   const at = Date.now();
