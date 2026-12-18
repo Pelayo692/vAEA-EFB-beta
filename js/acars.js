@@ -33,18 +33,24 @@ export function buildPrelim({ flight = null, key = '', at = Date.now() } = {}) {
   const o = flight?.ofp;
   if (!o) return null;
   const uk = o.units === 'lb' ? 0.45359237 : 1, kgv = (v) => (num(v) == null ? null : num(v) * uk);
-  const zfw = kgv(o.weights?.zfw), tow = kgv(o.weights?.tow), fuel = kgv(o.fuel?.ramp), cargo = kgv(o.weights?.cargo), pax = num(o.weights?.pax ?? flight?.pax);
+  const w = o.weights || {}, fu = o.fuel || {};
   const callsign = String(flight?.callsign || '').trim(), dep = flight?.dep?.icao || '', arr = flight?.arr?.icao || '';
+  const k = (label, v) => (v != null ? [row(label, `${kg(v)} KG`)] : []);
+  const tl = o.tlr?.takeoff, pr = tl?.runways?.find((x) => x.ident === tl.planned) || tl?.runways?.[0];
+  const cont = kgv(fu.contingency), res = kgv(fu.reserve);
+  const alt = o.alternate?.icao || flight?.alt?.icao || '';
+  const group = (...rows) => { const r = rows.flat(); return r.length ? [...r, rule()] : []; };
   const lines = [
     bar('PRELIM LOADSHEET'),
     ...(callsign && dep && arr ? [row(callsign, `${dep}-${arr}`)] : callsign || dep ? [`${callsign} ${dep}`.trim()] : []),
     rule(),
-    ...(zfw != null ? [row('ZFW', `${kg(zfw)} KG`)] : []),
-    ...(tow != null ? [row('TOW', `${kg(tow)} KG`)] : []),
-    ...(fuel != null ? [row('FUEL', `${kg(fuel)} KG`)] : []),
-    ...(pax != null ? [row('PAX', String(Math.round(pax)))] : []),
-    ...(cargo != null ? [row('CARGO', `${kg(cargo)} KG`)] : []),
-    rule(),
+    ...group(
+      num(o.times?.schedOut) != null ? [row('ETD', hhmmZ(o.times.schedOut))] : [],
+      num(o.times?.schedIn) != null ? [row('ETA', hhmmZ(o.times.schedIn))] : []),
+    ...group(k('ZFW', kgv(w.zfw)), k('MZFW', kgv(w.maxZfw)), k('TOW', kgv(w.tow)), k('MTOW', kgv(w.maxTowLimit ?? w.maxTow)), k('LDW', kgv(w.ldw)), k('MLW', kgv(w.maxLdw))),
+    ...group(k('BLOCK FUEL', kgv(fu.ramp)), k('TAXI', kgv(fu.taxi)), k('TRIP', kgv(fu.trip)), k('CONT', cont), k('RESERVE', res), k('ALTN FUEL', kgv(fu.alternate)), alt ? [row('ALTN ARPT', alt)] : []),
+    ...group(num(w.pax ?? flight?.pax) != null ? [row('PAX', String(Math.round(num(w.pax ?? flight?.pax))))] : [], k('CARGO', kgv(w.cargo))),
+    ...group(pr ? [row('RWY', String(pr.ident))] : [], pr && num(pr.v1) != null && num(pr.vr) != null && num(pr.v2) != null ? [row('V1/VR/V2', `${pr.v1}/${pr.vr}/${pr.v2}`)] : [], pr?.flaps != null && pr.flaps !== '' ? [row('FLAPS', String(pr.flaps))] : []),
     'PLAN VALUES',
     'FINAL TO FOLLOW',
   ];
