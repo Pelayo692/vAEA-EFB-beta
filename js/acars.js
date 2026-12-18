@@ -29,14 +29,13 @@ const row = (label, value) => `${label} ${'.'.repeat(Math.max(1, W - label.lengt
 const bar = (title) => `= ${title} ${'='.repeat(Math.max(2, W - title.length - 3))}`;
 
 /** Hoja de carga PRELIMINAR: lo previsto en el plan de SimBrief (pesos y combustible), antes de que acabe el embarque. Sin CG: aún no se conoce. */
-export function buildPrelim({ flight = null, key = '', at = Date.now() } = {}) {
+export function buildPrelim({ flight = null, key = '', at = Date.now(), cgTow = null } = {}) {
   const o = flight?.ofp;
   if (!o) return null;
   const uk = o.units === 'lb' ? 0.45359237 : 1, kgv = (v) => (num(v) == null ? null : num(v) * uk);
   const w = o.weights || {}, fu = o.fuel || {};
   const callsign = String(flight?.callsign || '').trim(), dep = flight?.dep?.icao || '', arr = flight?.arr?.icao || '';
   const k = (label, v) => (v != null ? [row(label, `${kg(v)} KG`)] : []);
-  const tl = o.tlr?.takeoff, pr = tl?.runways?.find((x) => x.ident === tl.planned) || tl?.runways?.[0];
   const cont = kgv(fu.contingency), res = kgv(fu.reserve);
   const alt = o.alternate?.icao || flight?.alt?.icao || '';
   const group = (...rows) => { const r = rows.flat(); return r.length ? [...r, rule()] : []; };
@@ -50,7 +49,7 @@ export function buildPrelim({ flight = null, key = '', at = Date.now() } = {}) {
     ...group(k('ZFW', kgv(w.zfw)), k('MZFW', kgv(w.maxZfw)), k('TOW', kgv(w.tow)), k('MTOW', kgv(w.maxTowLimit ?? w.maxTow)), k('LDW', kgv(w.ldw)), k('MLW', kgv(w.maxLdw))),
     ...group(k('BLOCK FUEL', kgv(fu.ramp)), k('TAXI', kgv(fu.taxi)), k('TRIP', kgv(fu.trip)), k('CONT', cont), k('RESERVE', res), k('ALTN FUEL', kgv(fu.alternate)), alt ? [row('ALTN ARPT', alt)] : []),
     ...group(num(w.pax ?? flight?.pax) != null ? [row('PAX', String(Math.round(num(w.pax ?? flight?.pax))))] : [], k('CARGO', kgv(w.cargo))),
-    ...group(pr ? [row('RWY', String(pr.ident))] : [], pr && num(pr.v1) != null && num(pr.vr) != null && num(pr.v2) != null ? [row('V1/VR/V2', `${pr.v1}/${pr.vr}/${pr.v2}`)] : [], pr?.flaps != null && pr.flaps !== '' ? [row('FLAPS', String(pr.flaps))] : []),
+    ...group(num(cgTow) != null ? [row('TOW CG EST', `${Number(cgTow).toFixed(1)} %`)] : []),
     'PLAN VALUES',
     'FINAL TO FOLLOW',
   ];
@@ -67,9 +66,10 @@ export function buildLoadsheet({ flight = null, board = {}, weightKg = null, fue
   // Se quita el taxi fuel del momento longitudinal (centro primero, luego alas a partes iguales,
   // como quema en rodaje) y el desplazamiento en metros se pasa a %MAC (MAC 737NG = 3,957 m).
   // Sin datos de depósitos/brazos no se inventa: no sale CG.
-  const towCg = (() => {
-    const cg = num(cgMac), z = num(cgZ), tx = taxi ?? 0;
-    if (cg == null || gross == null) return null;
+  // cgBurn(kg): CG tras quemar esos kg (centro primero, luego alas a partes iguales)
+  const cgBurn = (tx) => {
+    const cg = num(cgMac), z = num(cgZ);
+    if (cg == null || gross == null || tx == null) return null;
     if (tx <= 0) return cg;
     if (z == null || !Array.isArray(tanks) || tanks.some((t) => num(t?.z) == null)) return null;
     let rest = tx, moment = 0;
@@ -84,7 +84,12 @@ export function buildLoadsheet({ flight = null, board = {}, weightKg = null, fue
     order.forEach((ti, k) => { moment += take[k] * num(tanks[ti].z); });
     const zTow = (gross * z - moment) / (gross - tx);
     return cg + ((zTow - z) / 3.957) * 100;
-  })();
+  };
+  const towCg = cgBurn(taxi ?? 0);
+  // CG de crucero (CRZ CG del PERF INIT): a mitad del trip, es decir tras quemar taxi + la mitad del combustible de ruta del plan
+  const tripRaw = num(flight?.ofp?.fuel?.trip), trip = tripRaw == null ? null : (flight?.ofp?.units === 'lb' ? tripRaw * 0.45359237 : tripRaw);
+  const crzCg = trip == null ? null : cgBurn((taxi ?? 0) + trip / 2);
+  const zfwCgV = zfwCg({ cgMac, cgZ, tanks, weightKg: gross, fuelKg: fuel });
   const trim = num(flight?.trim) ?? num(flight?.ofp?.trim) ?? num(flight?.ofp?.weights?.trim);
   const callsign = String(flight?.callsign || '').trim();
   const dep = flight?.dep?.icao || '', arr = flight?.arr?.icao || '';
@@ -94,8 +99,10 @@ export function buildLoadsheet({ flight = null, board = {}, weightKg = null, fue
     rule(),
     ...(zfw != null ? [row('ZFW', `${kg(zfw)} KG`)] : []),
     ...(tow != null ? [row('TOW', `${kg(tow)} KG`)] : []),
-    ...(towCg != null ? [row('TOW CG', `${towCg.toFixed(1)} %`)] : []),
     ...(fuel != null ? [row('FUEL', `${kg(fuel)} KG`)] : []),
+    ...(zfwCgV != null ? [row('ZFW CG', `${zfwCgV.toFixed(1)} %`)] : []),
+    ...(towCg != null ? [row('TOW CG', `${towCg.toFixed(1)} %`)] : []),
+    ...(crzCg != null ? [row('CRZ CG', `${crzCg.toFixed(1)} %`)] : []),
     ...(trim != null ? [row('TRIM', trim.toFixed(1))] : []),
     row('PAX', String(Math.round(num(board.pax) ?? 0))),
     row('CARGO', `${kg(num(board.cargo) ?? 0)} KG`),
@@ -110,7 +117,7 @@ export function buildLoadsheet({ flight = null, board = {}, weightKg = null, fue
     at,
     read: false,
     callsign, dep, arr,
-    zfwKg: kg(zfw), towKg: kg(tow), fuelKg: kg(fuel), trim, towCg,
+    zfwKg: kg(zfw), towKg: kg(tow), fuelKg: kg(fuel), trim, towCg, zfwCg: zfwCgV, crzCg,
     pax: Math.round(num(board.pax) ?? 0), cargoKg: kg(num(board.cargo) ?? 0),
     text: lines.join('\n'),
   };

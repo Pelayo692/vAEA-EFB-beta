@@ -7,6 +7,7 @@ import { store } from '../store.js';
 import { fetchMetars, fetchTafs } from '../wx.js';
 import { buildWeather, buildOooi, buildLoadsheet, buildPrelim, hhmmZ, unreadCount } from '../acars.js';
 import { watchXPlane, acarsState } from '../xplane.js';
+import { perfCg } from '../acarswatch.js';
 import { postAcars, resendAcars, removeAcars, clearAcars, readAllAcars } from '../acarsbox.js';
 
 const T = (es, en) => (lang === 'en' ? en : es);
@@ -25,7 +26,7 @@ export function buildAcars() {
       const f = store.get().flight, now = Date.now(), s = gx?.online ? gx.state : null;
       let msg;
       if (kind === 'PLS') {
-        msg = buildPrelim({ flight: f, key: `m${now}`, at: now });
+        msg = buildPrelim({ flight: f, key: `m${now}`, at: now, cgTow: f ? perfCg(f) : null });
         if (!msg) { toast(T('Carga un plan de SimBrief para la preliminar.', 'Load a SimBrief plan for the preliminary.'), 'warn'); return; }
       } else if (kind === 'LS') {
         const a = await acarsState(), o = f?.ofp, uk = o?.units === 'lb' ? 0.45359237 : 1;

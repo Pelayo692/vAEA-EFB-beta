@@ -4,11 +4,14 @@ import { watchXPlane, acarsState } from './xplane.js';
 import { boardingFinished, buildLoadsheet, buildOooi, buildPrelim } from './acars.js';
 import { postAcars } from './acarsbox.js';
 import { store, flightKey } from './store.js';
+import { getPerfScreen, perfScreenKey } from './perfstate.js';
 import { telemetry } from './telemetry.js';
 import { toast } from './util.js';
 import { lang } from './i18n.js';
 
 const T = (es, en) => (lang === 'en' ? en : es);
+/** TOW CG que el piloto calculó en Performance (estimado hasta que se sepa el real). */
+export const perfCg = (f) => { const sc = getPerfScreen(store.get().perf, perfScreenKey(flightKey(f), 'takeoff')); const c = sc?.calculated ? sc.extra?.sum?.cg : null; return Number.isFinite(c) ? c : null; };
 let prev = null, started = false, lastFuel = null;
 
 async function onGround(x) {
@@ -19,7 +22,7 @@ async function onGround(x) {
   const was = prev; prev = board;
   // Al empezar el embarque sale la hoja preliminar con lo previsto en el plan
   if (board.active && !was?.active && !boardingFinished(was, board)) {
-    const f = store.get().flight, pm = f ? buildPrelim({ flight: f, key: flightKey(f) }) : null;
+    const f = store.get().flight, pm = f ? buildPrelim({ flight: f, key: flightKey(f), cgTow: perfCg(f) }) : null;
     if (pm) { const r = await postAcars(pm); if (r.added && r.sent) toast(T('ACARS: hoja de carga preliminar enviada a la CDU.', 'ACARS: preliminary loadsheet sent to the CDU.'), 'ok'); }
   }
   if (!boardingFinished(was, board)) return;

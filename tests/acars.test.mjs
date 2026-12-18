@@ -31,7 +31,9 @@ test('hoja de carga: ZFW/TOW desde peso bruto y combustible, trim solo si consta
   assert.ok(Math.abs(m3.towCg - 24.62) < 0.01, `TOW CG tras taxi: ${m3.towCg}`);
   assert.match(m3.text, /TOW [. ]+63800 KG/);
   assert.match(m3.text, /TOW CG [. ]+24\.6 %/);
-  assert.doesNotMatch(m3.text, /ZFW CG/);
+  // el ZFW CG sale de los depósitos reales (no del 17.0 del plan) y solo si hay datos para calcularlo
+  assert.ok(Number.isFinite(m3.zfwCg) && m3.zfwCg !== 17.0, `ZFW CG: ${m3.zfwCg}`);
+  assert.match(m3.text, /ZFW CG [. ]+\d+\.\d %/);
   const m4 = buildLoadsheet({ flight: { ...flight, towCg: 18.0 }, board: { pax: 1, cargo: 0 }, weightKg: 64000, fuelKg: 8000, at: 126 });
   assert.equal(m4.towCg, null);
   assert.doesNotMatch(m4.text, /CG/);
