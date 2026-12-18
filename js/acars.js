@@ -19,6 +19,15 @@ export function boardingFinished(prev, next) {
  * cgMac es el CG real del avión en %MAC (dataref cg_offset_z_mac vía plugin);
  * el trim solo se incluye si consta en el vuelo/plan.
  */
+/**
+ * Formato para la CDU del Zibo: ignora los saltos de línea y junta los espacios, y parte el texto a ~24 columnas.
+ * Por eso cada «línea» mide justo 22 caracteres y se rellena con puntos (o rayas), no con espacios: así cada una cae en su renglón.
+ */
+const W = 22;
+const rule = () => '-'.repeat(W);
+const row = (label, value) => `${label} ${'.'.repeat(Math.max(1, W - label.length - value.length - 2))} ${value}`;
+const bar = (title) => `= ${title} ${'='.repeat(Math.max(2, W - title.length - 3))}`;
+
 export function buildLoadsheet({ flight = null, board = {}, weightKg = null, fuelKg = null, cgMac = null, cgZ = null, tanks = null, at = Date.now() } = {}) {
   const gross = num(weightKg), fuel = num(fuelKg);
   const zfw = gross != null && fuel != null ? gross - fuel : null;
@@ -50,13 +59,10 @@ export function buildLoadsheet({ flight = null, board = {}, weightKg = null, fue
   const trim = num(flight?.trim) ?? num(flight?.ofp?.trim) ?? num(flight?.ofp?.weights?.trim);
   const callsign = String(flight?.callsign || '').trim();
   const dep = flight?.dep?.icao || '', arr = flight?.arr?.icao || '';
-  // Formato «clásica tabular» (22 columnas): etiqueta a la izquierda, valor alineado a la derecha, entre dos rayas
-  const W = 22, rule = '-'.repeat(W);
-  const row = (label, value) => `${label}${' '.repeat(Math.max(1, W - label.length - value.length))}${value}`;
   const lines = [
-    'FINAL LOADSHEET',
-    ...(callsign || dep ? [`${callsign}${dep && arr ? `  ${dep}-${arr}` : ''}`.trim()] : []),
-    rule,
+    bar('FINAL LOADSHEET'),
+    ...(callsign && dep && arr ? [row(callsign, `${dep}-${arr}`)] : callsign || dep ? [`${callsign} ${dep}`.trim()] : []),
+    rule(),
     ...(zfw != null ? [row('ZFW', `${kg(zfw)} KG`)] : []),
     ...(tow != null ? [row('TOW', `${kg(tow)} KG`)] : []),
     ...(towCg != null ? [row('TOW CG', `${towCg.toFixed(1)} %`)] : []),
@@ -64,7 +70,7 @@ export function buildLoadsheet({ flight = null, board = {}, weightKg = null, fue
     ...(trim != null ? [row('TRIM', trim.toFixed(1))] : []),
     row('PAX', String(Math.round(num(board.pax) ?? 0))),
     row('CARGO', `${kg(num(board.cargo) ?? 0)} KG`),
-    rule,
+    rule(),
     'BOARDING COMPLETE',
   ];
   return {
@@ -119,17 +125,17 @@ export function buildOooi({ kind, key = '', flight = null, at = Date.now(), fuel
   const dep = flight?.dep?.icao || '', arr = flight?.arr?.icao || '';
   const fuel = num(fuelKg);
   const lines = [
-    `OOOI ${kind}`,
-    ...(callsign || dep ? [`${callsign}${dep && arr ? ` ${dep}-${arr}` : ''}`.trim()] : []),
-    `${kind} ${hhmmZ(at)}`,
-    ...(fuel != null ? [`FUEL ${kg(fuel)} KG`] : []),
+    bar(`OOOI ${kind}`),
+    ...(callsign && dep && arr ? [row(callsign, `${dep}-${arr}`)] : callsign || dep ? [`${callsign} ${dep}`.trim()] : []),
+    row(kind, hhmmZ(at)),
+    ...(fuel != null ? [row('FUEL', `${kg(fuel)} KG`)] : []),
   ];
   return { id: `oooi-${kind}-${key}`, kind: 'oooi', from: 'OPS', title: `${kind} ${hhmmZ(at)}`, at, read: false, callsign, dep, arr, text: lines.join('\n') };
 }
 
 /** Mensaje de tiempo con el METAR y/o el TAF de un aeropuerto. */
 export function buildWeather({ icao, metar = null, taf = null, flight = null, at = Date.now() } = {}) {
-  const lines = [`WX ${icao} ${hhmmZ(at)}`, ...(metar ? [String(metar).trim()] : []), ...(taf ? [String(taf).trim()] : [])];
+  const lines = [bar(`WX ${icao} ${hhmmZ(at)}`), ...(metar ? [String(metar).trim()] : []), ...(metar && taf ? [rule()] : []), ...(taf ? [String(taf).trim()] : [])];
   if (!metar && !taf) lines.push('NO DATA');
   return { id: `wx-${icao}-${at}`, kind: 'weather', from: 'WX', title: `WX ${icao}`, at, read: false, callsign: String(flight?.callsign || '').trim(), text: lines.join('\n') };
 }

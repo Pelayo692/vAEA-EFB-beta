@@ -25,12 +25,12 @@ test('hoja de carga: ZFW/TOW desde peso bruto y combustible, trim solo si consta
   assert.match(m.text, /BOARDING COMPLETE/);
   assert.doesNotMatch(m.text, /TRIM/);
   const m2 = buildLoadsheet({ flight: { ...flight, trim: 5.2 }, board: { pax: 1, cargo: 0 }, weightKg: 50000, fuelKg: 5000, at: 124 });
-  assert.match(m2.text, /TRIM +5\.2/);
+  assert.match(m2.text, /TRIM [. ]+5\.2/);
   // CG: solo el real del avión (cgMac); el del plan no se usa y no hay ZFW CG inventado
   const m3 = buildLoadsheet({ flight: { ...flight, towCg: 18.0, zfwCg: 17.0, ofp: { ...flight.ofp, cg: 19.0 } }, board: { pax: 1, cargo: 0 }, weightKg: 64000, fuelKg: 8000, cgMac: 24.6, cgZ: 0.5, tanks: [{ kg: 3000, z: 0.4 }, { kg: 2000, z: 0.2 }, { kg: 3000, z: 0.4 }], at: 125 });
   assert.ok(Math.abs(m3.towCg - 24.62) < 0.01, `TOW CG tras taxi: ${m3.towCg}`);
-  assert.match(m3.text, /TOW +63800 KG/);
-  assert.match(m3.text, /TOW CG +24\.6 %/);
+  assert.match(m3.text, /TOW [. ]+63800 KG/);
+  assert.match(m3.text, /TOW CG [. ]+24\.6 %/);
   assert.doesNotMatch(m3.text, /ZFW CG/);
   const m4 = buildLoadsheet({ flight: { ...flight, towCg: 18.0 }, board: { pax: 1, cargo: 0 }, weightKg: 64000, fuelKg: 8000, at: 126 });
   assert.equal(m4.towCg, null);
