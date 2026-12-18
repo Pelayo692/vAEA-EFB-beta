@@ -1,14 +1,81 @@
-// Sección «ACARS» de la app Zibo: la hoja va directamente a la CDU del Zibo
-// (página ACARS), no a una bandeja en la EFB.
-import { h } from '../util.js';
+// Sección «ACARS» de la app Zibo: bandeja con los mensajes (hoja de carga, OOOI, tiempo, aerolínea).
+// Los mensajes también van a la CDU del Zibo (página ACARS) cuando el plugin AEA ACARS está conectado.
+import { h, clear, toast } from '../util.js';
 import { note } from '../ui.js';
 import { lang } from '../i18n.js';
+import { store } from '../store.js';
+import { fetchMetars, fetchTafs } from '../wx.js';
+import { buildWeather, hhmmZ, unreadCount } from '../acars.js';
+import { postAcars, resendAcars, removeAcars, clearAcars, readAllAcars } from '../acarsbox.js';
 
 const T = (es, en) => (lang === 'en' ? en : es);
+const KIND = { loadsheet: ['Hoja de carga', 'Loadsheet'], oooi: ['OOOI', 'OOOI'], weather: ['Tiempo', 'Weather'], company: ['Aerolínea', 'Airline'] };
 
 export function buildAcars() {
-  const root = h('div', { class: 'stack acars' });
-  root.append(
-    note(T('La hoja de carga final llega directamente a la CDU del Zibo (página ACARS) al acabar el embarque.', 'The final loadsheet goes straight to the Zibo CDU (ACARS page) when boarding finishes.')));
+  const root = h('div', { class: 'stack acars ac' });
+  let icao = null, busy = false, filter = 'all', sure = false;
+
+  const airports = () => {
+    const f = store.get().flight;
+    return [f?.dep?.icao, f?.arr?.icao, f?.alt?.icao || f?.ofp?.alternate?.icao].filter((x, i, a) => x && a.indexOf(x) === i);
+  };
+
+  async function ask(kind) {
+    const id = String(icao || '').trim().toUpperCase();
+    if (!/^[A-Z0-9]{4}$/.test(id) || busy) { if (!busy) toast(T('Escribe un código ICAO de 4 letras.', 'Enter a 4-letter ICAO code.'), 'warn'); return; }
+    busy = true; paint();
+    try {
+      const [m, t] = await Promise.all([kind !== 'taf' ? fetchMetars([id], true).catch(() => ({})) : {}, kind !== 'metar' ? fetchTafs([id], true).catch(() => ({})) : {}]);
+      const metar = m[id] || null, taf = t[id] || null;
+      if (!metar && !taf) { toast(T('No hay datos de tiempo para ese aeropuerto ahora mismo.', 'No weather data for that airport right now.'), 'warn'); return; }
+      const r = await postAcars(buildWeather({ icao: id, metar, taf, flight: store.get().flight }));
+      toast(r.sent ? T('Tiempo enviado a la CDU.', 'Weather sent to the CDU.') : T('Guardado en ACARS (CDU no conectada).', 'Saved in ACARS (CDU not connected).'), r.sent ? 'ok' : 'warn');
+    } finally { busy = false; paint(); }
+  }
+
+  const card = (m) => {
+    const k = KIND[m.kind] || ['Mensaje', 'Message'];
+    return h('article', { class: `ac-msg${m.read ? '' : ' new'}` },
+      h('header', {},
+        h('span', { class: 'ac-tag', dataset: { kind: m.kind } }, T(k[0], k[1])),
+        h('b', {}, m.title),
+        h('span', { class: 'muted ac-time' }, `${hhmmZ(m.at)} · ${m.from}`)),
+      h('pre', { class: 'ac-text' }, m.text),
+      h('footer', {},
+        h('span', { class: `ac-cdu${m.sent ? ' on' : ''}` }, m.sent ? T('En la CDU', 'On the CDU') : T('Sin enviar a la CDU', 'Not sent to the CDU')),
+        h('span', { class: 'ac-sp' }),
+        h('button', { type: 'button', class: 'btn', onClick: async () => { const ok = await resendAcars(m.id); toast(ok ? T('Enviado a la CDU.', 'Sent to the CDU.') : T('La CDU no contesta (¿plugin AEA ACARS?).', 'The CDU is not answering (AEA ACARS plugin?).'), ok ? 'ok' : 'warn'); } }, T('Enviar a la CDU', 'Send to CDU')),
+        h('button', { type: 'button', class: 'btn', 'aria-label': T('Borrar', 'Delete'), onClick: () => removeAcars(m.id) }, '✕')));
+  };
+
+  function paint() {
+    const inbox = store.get().acars || [];
+    const list = filter === 'all' ? inbox : inbox.filter((m) => m.kind === filter);
+    const aps = airports();
+    if (icao == null) icao = aps[0] || '';
+    clear(root);
+    root.append(
+      h('section', { class: 'panel' }, h('div', { class: 'panel-b stack' },
+        h('h2', {}, T('Pedir el tiempo', 'Request weather')),
+        h('div', { class: 'ac-row' },
+          ...aps.map((a) => h('button', { type: 'button', class: `ac-chip${icao === a ? ' on' : ''}`, onClick: () => { icao = a; paint(); } }, a)),
+          h('input', { class: 'ac-icao', type: 'text', maxlength: '4', value: aps.includes(icao) ? '' : (icao || ''), placeholder: T('Otro ICAO', 'Other ICAO'), 'aria-label': 'ICAO', autocapitalize: 'characters', onInput: (e) => { icao = e.target.value.toUpperCase(); e.target.value = icao; } })),
+        h('div', { class: 'ac-row' },
+          h('button', { type: 'button', class: 'btn primary', disabled: busy, onClick: () => ask('both') }, busy ? T('Pidiendo…', 'Requesting…') : 'METAR + TAF'),
+          h('button', { type: 'button', class: 'btn', disabled: busy, onClick: () => ask('metar') }, 'METAR'),
+          h('button', { type: 'button', class: 'btn', disabled: busy, onClick: () => ask('taf') }, 'TAF')))),
+      h('div', { class: 'ac-bar' },
+        h('nav', { class: 'ac-filters' },
+          ...[['all', T('Todos', 'All')], ['loadsheet', T('Hoja de carga', 'Loadsheet')], ['oooi', 'OOOI'], ['weather', T('Tiempo', 'Weather')], ['company', T('Aerolínea', 'Airline')]]
+            .map(([k, l]) => h('button', { type: 'button', class: filter === k ? 'on' : '', onClick: () => { filter = k; paint(); } }, l))),
+        inbox.length ? h('button', { type: 'button', class: 'btn', onClick: () => { if (sure) { sure = false; clearAcars(); } else { sure = true; paint(); setTimeout(() => { if (sure) { sure = false; paint(); } }, 4000); } } }, sure ? T('¿Seguro? Pulsa otra vez', 'Sure? Tap again') : T('Borrar todo', 'Clear all')) : null),
+      list.length ? h('div', { class: 'stack' }, ...list.map(card))
+        : note(inbox.length ? T('No hay mensajes de este tipo.', 'No messages of this type.') : T('Aún no hay mensajes. Los mensajes del vuelo aparecerán aquí.', 'No messages yet. Flight messages will appear here.')));
+    if (unreadCount(inbox)) setTimeout(readAllAcars, 1500);
+  }
+
+  paint();
+  const off = store.subscribe((_s, keys) => { if (keys.includes('acars')) paint(); });
+  root.cleanup = () => off();
   return root;
 }

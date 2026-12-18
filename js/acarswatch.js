@@ -1,0 +1,60 @@
+// ACARS automático: hoja de carga al acabar el embarque y mensajes OOOI (salida, despegue, aterrizaje, llegada).
+// Funciona esté la pantalla que esté abierta. Todo va a la bandeja ACARS y, si el plugin AEA ACARS contesta, también a la CDU del Zibo.
+import { watchXPlane, acarsState } from './xplane.js';
+import { boardingFinished, buildLoadsheet, buildOooi } from './acars.js';
+import { postAcars } from './acarsbox.js';
+import { store, flightKey } from './store.js';
+import { telemetry } from './telemetry.js';
+import { toast } from './util.js';
+import { lang } from './i18n.js';
+
+const T = (es, en) => (lang === 'en' ? en : es);
+let prev = null, started = false, lastFuel = null;
+
+async function onGround(x) {
+  const s = x?.online ? x.state : null;
+  if (s?.fuel?.total != null) lastFuel = s.fuel.total;
+  const board = s?.board;
+  if (!board) return;
+  const was = prev; prev = board;
+  if (!boardingFinished(was, board)) return;
+  const a = await acarsState(); // CG real del plugin AEA ACARS
+  const msg = buildLoadsheet({ flight: store.get().flight, board, weightKg: s.weight, fuelKg: s.fuel?.total, cgMac: a?.cg, cgZ: a?.cgZ, tanks: a?.tanks });
+  const r = await postAcars(msg);
+  toast(r.sent ? T('ACARS: hoja de carga final enviada a la CDU.', 'ACARS: final loadsheet sent to the CDU.') : T('Hoja de carga guardada en ACARS (no se pudo mandar a la CDU).', 'Loadsheet saved in ACARS (could not be sent to the CDU).'), r.sent ? 'ok' : 'warn');
+}
+
+// OOOI a partir de la telemetría: solo se anota lo que se ve pasar (si recargas la EFB en pleno vuelo no se inventa la hora del despegue).
+const st = { key: null, sawGround: false, sawStill: false, out: false, off: false, on: false, in: false, still: null };
+async function oooi(kind, at) {
+  const f = store.get().flight;
+  const r = await postAcars(buildOooi({ kind, key: st.key, flight: f, at, fuelKg: lastFuel }));
+  if (r.added && r.sent) toast(`ACARS: ${kind}`, 'ok');
+}
+function onTelemetry(d, status) {
+  const f = store.get().flight;
+  if (!f || !d || status !== 'live') return;
+  const key = flightKey(f);
+  if (key !== st.key) Object.assign(st, { key, sawGround: false, sawStill: false, out: false, off: false, on: false, in: false, still: null });
+  const gs = d.gsKt ?? 0, now = Date.now();
+  if (d.onGround && telemetry._offAt === null) st.sawGround = true;
+  if (d.onGround && telemetry._offAt === null && gs <= 2) st.sawStill = true;
+  if (!st.sawGround) return;
+  if (!st.out && st.sawStill && d.onGround && telemetry._offAt === null && gs > 2) { st.out = true; oooi('OUT', now); }
+  if (!st.off && telemetry._offAt !== null) { st.off = true; oooi('OFF', telemetry._offAt); }
+  if (st.off && !st.on && telemetry._onAt) { st.on = true; oooi('ON', telemetry._onAt); }
+  if (st.on && !st.in) {
+    if (d.onGround && gs < 1) { st.still ??= now; if (now - st.still >= 20000) { st.in = true; oooi('IN', st.still); } } else st.still = null;
+  }
+}
+
+/** Arranca una vez. La hoja de carga solo vigila si el plugin ACARS contesta (iPad del Zibo o PC del simulador); el OOOI sigue a la telemetría. */
+export function startAcarsWatch() {
+  if (started) return;
+  started = true;
+  telemetry.subscribe(onTelemetry);
+  const probe = async () => {
+    if (await acarsState()) watchXPlane(onGround); else setTimeout(probe, 30000);
+  };
+  probe();
+}

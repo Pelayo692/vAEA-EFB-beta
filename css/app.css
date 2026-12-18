@@ -3055,3 +3055,28 @@ body:has(.fwd-ghost) { cursor: grabbing; user-select: none; }
 @media (min-width: 1536px) and (min-height: 1152px) { .home { zoom: 1.5; } }
 @media (min-width: 1900px) and (min-height: 1400px) { .home { zoom: 1.8; } }
 .in-sim .hm-side.editing .app-icon { animation-iteration-count: infinite !important; }
+
+/* ACARS: bandeja de mensajes */
+.ac-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ac-chip { min-height: 40px; padding: 0 16px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font-weight: 700; cursor: pointer; }
+.ac-chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.ac-icao { width: 120px; min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: 700 16px/1 inherit; text-transform: uppercase; text-align: center; }
+.ac-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.ac-filters { display: flex; gap: 6px; flex-wrap: wrap; }
+.ac-filters button { min-height: 36px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-weight: 700; cursor: pointer; }
+.ac-filters button.on { background: var(--surface-2); color: var(--text); border-color: var(--accent); }
+.ac-msg { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 12px 14px; display: grid; gap: 8px; }
+.ac-msg.new { border-color: var(--accent); }
+.ac-msg header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.ac-time { margin-left: auto; font-size: 13px; }
+.ac-tag { padding: 2px 10px; border-radius: 99px; font-size: 12.5px; font-weight: 700; background: var(--surface-2); color: var(--muted); }
+.ac-tag[data-kind="loadsheet"] { background: #1f6f4a; color: #fff; }
+.ac-tag[data-kind="oooi"] { background: #2a5db0; color: #fff; }
+.ac-tag[data-kind="weather"] { background: #7a72a8; color: #fff; }
+.ac-tag[data-kind="company"] { background: #c0661a; color: #fff; }
+.ac-text { margin: 0; font: 600 14.5px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-word; color: var(--text); background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.ac-msg footer { display: flex; gap: 8px; align-items: center; }
+.ac-sp { flex: 1; }
+.ac-cdu { font-size: 13px; color: var(--muted); }
+.ac-cdu.on { color: var(--ok); font-weight: 700; }
+.ac-msg .btn { min-height: 38px; padding: 0 12px; }

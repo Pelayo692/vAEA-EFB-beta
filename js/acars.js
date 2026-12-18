@@ -95,3 +95,42 @@ export function addMessage(inbox, msg) {
 }
 
 export const unreadCount = (inbox) => (Array.isArray(inbox) ? inbox.filter((m) => !m.read).length : 0);
+
+const pad2 = (n) => String(n).padStart(2, '0');
+/** Hora UTC en formato aeronáutico: 1432Z. */
+export const hhmmZ = (ms) => { const d = new Date(ms); return `${pad2(d.getUTCHours())}${pad2(d.getUTCMinutes())}Z`; };
+
+export const OOOI = {
+  OUT: { es: 'Salida de puerta', en: 'Out of gate' },
+  OFF: { es: 'Despegue', en: 'Takeoff' },
+  ON: { es: 'Aterrizaje', en: 'Landing' },
+  IN: { es: 'En puerta', en: 'In gate' },
+};
+
+/** Mensaje OOOI (OUT salida de puerta, OFF despegue, ON aterrizaje, IN llegada a puerta) con su hora real en UTC. */
+export function buildOooi({ kind, key = '', flight = null, at = Date.now(), fuelKg = null } = {}) {
+  const callsign = String(flight?.callsign || '').trim();
+  const dep = flight?.dep?.icao || '', arr = flight?.arr?.icao || '';
+  const fuel = num(fuelKg);
+  const lines = [
+    `OOOI ${kind}`,
+    ...(callsign || dep ? [`${callsign}${dep && arr ? ` ${dep}-${arr}` : ''}`.trim()] : []),
+    `${kind} ${hhmmZ(at)}`,
+    ...(fuel != null ? [`FUEL ${kg(fuel)} KG`] : []),
+  ];
+  return { id: `oooi-${kind}-${key}`, kind: 'oooi', from: 'OPS', title: `${kind} ${hhmmZ(at)}`, at, read: false, callsign, dep, arr, text: lines.join('\n') };
+}
+
+/** Mensaje de tiempo con el METAR y/o el TAF de un aeropuerto. */
+export function buildWeather({ icao, metar = null, taf = null, flight = null, at = Date.now() } = {}) {
+  const lines = [`WX ${icao} ${hhmmZ(at)}`, ...(metar ? [String(metar).trim()] : []), ...(taf ? [String(taf).trim()] : [])];
+  if (!metar && !taf) lines.push('NO DATA');
+  return { id: `wx-${icao}-${at}`, kind: 'weather', from: 'WX', title: `WX ${icao}`, at, read: false, callsign: String(flight?.callsign || '').trim(), text: lines.join('\n') };
+}
+
+/** Mensaje de la aerolínea (texto libre). */
+export function buildCompany({ title = 'VAEA', text = '', flight = null, at = Date.now(), id = null } = {}) {
+  return { id: id || `co-${at}`, kind: 'company', from: 'VAEA', title: String(title).slice(0, 40), at, read: false, callsign: String(flight?.callsign || '').trim(), text: String(text) };
+}
+
+export const markAllRead = (inbox) => (Array.isArray(inbox) ? inbox.map((m) => (m.read ? m : { ...m, read: true })) : []);
