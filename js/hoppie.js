@@ -49,7 +49,7 @@ export async function hoppiePoll({ force = false } = {}) {
     if (r.blocked) { Object.assign(hoppieStatus, { state: 'blocked', msg: 'sin conexión', at: Date.now() }); return hoppieStatus; }
     if (!/^ok/i.test(r.text)) { Object.assign(hoppieStatus, { state: 'error', msg: r.text.replace(/^error\s*/i, '').replace(/[{}]/g, ''), at: Date.now() }); return hoppieStatus; }
     Object.assign(hoppieStatus, { state: 'ok', msg: '', at: Date.now() });
-    for (const m of parsePoll(r.text).filter((x) => x.type === 'telex')) {
+    for (const m of parsePoll(r.text).filter((x) => x.type !== 'cpdlc')) {
       const at = Date.now();
       await postAcars({ id: `hp-${m.from}-${at}-${hash(m.text)}`, kind: 'pilot', from: m.from, title: `DE ${m.from}`, at, read: false, callsign: call, text: m.text });
     }
@@ -57,13 +57,13 @@ export async function hoppiePoll({ force = false } = {}) {
   return hoppieStatus;
 }
 
-/** Manda un telex a otro indicativo. Devuelve { ok, unconfirmed?, error? }. */
-export async function hoppieSend(to, text) {
+/** Manda un mensaje (telex por defecto) a otro indicativo. Devuelve { ok, unconfirmed?, error? }. */
+export async function hoppieSend(to, text, type = 'telex') {
   const { code, call, ready } = hoppieCfg();
   const dest = String(to || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, ''), body = clean(text);
   if (!ready) return { ok: false, error: 'config' };
   if (!dest || !body) return { ok: false, error: 'empty' };
-  const r = await connect({ logon: code, from: call, to: dest, type: 'telex', packet: body }, { opaque: true });
+  const r = await connect({ logon: code, from: call, to: dest, type: String(type || 'telex').toLowerCase().replace(/[^a-z]/g, '') || 'telex', packet: body }, { opaque: true });
   if (r.blocked) return { ok: false, error: 'blocked' };
   if (!r.unconfirmed && !/^ok/i.test(r.text)) return { ok: false, error: r.text.replace(/^error\s*/i, '').replace(/[{}]/g, '') };
   const at = Date.now();

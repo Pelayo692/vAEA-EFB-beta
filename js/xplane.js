@@ -91,6 +91,9 @@ const ACARS_LOCAL = 'http://127.0.0.1:8766';
 export async function acarsState() {
   try { return await getJson(`${ACARS_LOCAL}/state`, {}, 1500); } catch { return null; }
 }
+export async function ackAcars(seq) {
+  try { const r = await fetch(`${ACARS_LOCAL}/do`, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ a: 'acars_ack', seq }) }); return r.ok; } catch { return false; }
+}
 export async function sendAcars(msg) {
   try {
     const r = await fetch(`${ACARS_LOCAL}/do`, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ a: 'acars', ...msg }) });

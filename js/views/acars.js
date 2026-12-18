@@ -8,7 +8,6 @@ import { fetchMetars, fetchTafs } from '../wx.js';
 import { buildWeather, buildOooi, buildLoadsheet, buildPrelim, hhmmZ, unreadCount } from '../acars.js';
 import { watchXPlane, acarsState } from '../xplane.js';
 import { perfCg } from '../acarswatch.js';
-import { hoppieCfg, hoppieSend } from '../hoppie.js';
 import { postAcars, resendAcars, removeAcars, clearAcars, readAllAcars } from '../acarsbox.js';
 
 const T = (es, en) => (lang === 'en' ? en : es);
@@ -16,7 +15,7 @@ const KIND = { loadsheet: ['Hoja de carga', 'Loadsheet'], oooi: ['OOOI', 'OOOI']
 
 export function buildAcars() {
   const root = h('div', { class: 'stack acars ac' });
-  let to = '', txt = '', icao = null, busy = false, filter = 'all', sure = false, gx = null;
+  let icao = null, busy = false, filter = 'all', sure = false, gx = null;
   const stopGx = watchXPlane((x) => { gx = x; });
 
   // Envío manual de cada tipo de mensaje (para probarlos): llevan un identificador propio, así no chocan con los automáticos
@@ -39,16 +38,6 @@ export function buildAcars() {
       }
       const r = await postAcars(msg);
       toast(r.sent ? T('Enviado a la CDU.', 'Sent to the CDU.') : T('Guardado en ACARS (CDU no conectada).', 'Saved in ACARS (CDU not connected).'), r.sent ? 'ok' : 'warn');
-    } finally { busy = false; paint(); }
-  }
-
-  async function sendPilot() {
-    if (busy) return;
-    busy = true; paint();
-    try {
-      const r = await hoppieSend(to, txt);
-      if (r.ok) { txt = ''; toast(r.unconfirmed ? T('Mensaje mandado (Hoppie no confirma la entrega).', 'Message sent (Hoppie did not confirm delivery).') : T('Mensaje mandado por Hoppie.', 'Message sent through Hoppie.'), 'ok'); }
-      else toast(r.error === 'blocked' ? T('No se pudo conectar con Hoppie.', 'Could not reach Hoppie.') : r.error === 'empty' ? T('Falta el indicativo o el mensaje.', 'Enter the callsign and the message.') : r.error === 'config' ? T('Pon tu código de Hoppie en Ajustes.', 'Enter your Hoppie code in Settings.') : `Hoppie: ${r.error}`, 'warn');
     } finally { busy = false; paint(); }
   }
 
@@ -91,16 +80,7 @@ export function buildAcars() {
     const aps = airports();
     if (icao == null) icao = aps[0] || '';
     clear(root);
-    const hp = hoppieCfg();
     root.append(
-      h('section', { class: 'panel' }, h('div', { class: 'panel-b stack' },
-        h('h2', {}, T('Mandar a otro piloto', 'Message another pilot')),
-        hp.ready ? h('div', { class: 'stack' },
-          h('input', { class: 'ac-icao ac-call', type: 'text', maxlength: '8', value: to, placeholder: T('Indicativo (ej. IBE123)', 'Callsign (e.g. IBE123)'), 'aria-label': T('Indicativo', 'Callsign'), autocapitalize: 'characters', onInput: (e) => { to = e.target.value.toUpperCase(); } }),
-          h('textarea', { class: 'input ac-ta', rows: '3', maxlength: '220', placeholder: T('Mensaje', 'Message'), 'aria-label': T('Mensaje', 'Message'), onInput: (e) => { txt = e.target.value; } }, txt),
-          h('div', { class: 'ac-row' }, h('button', { type: 'button', class: 'btn primary', disabled: busy, onClick: sendPilot }, busy ? T('Mandando…', 'Sending…') : T('Mandar', 'Send')), h('span', { class: 'muted' }, T(`Desde ${hp.call}`, `From ${hp.call}`))))
-          : note(T('Para mandar mensajes a otros pilotos pon tu código de Hoppie en Ajustes, en Vuelo y SimBrief.', 'To message other pilots, enter your Hoppie code in Settings, under Flight and SimBrief.'))),
-      ),
       h('section', { class: 'panel' }, h('div', { class: 'panel-b stack' },
         h('h2', {}, T('Mandar un mensaje a la CDU', 'Send a message to the CDU')),
         h('div', { class: 'ac-row' },

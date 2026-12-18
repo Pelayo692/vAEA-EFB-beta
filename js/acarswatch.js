@@ -1,6 +1,7 @@
 // ACARS automático: hoja de carga al acabar el embarque y mensajes OOOI (salida, despegue, aterrizaje, llegada).
 // Funciona esté la pantalla que esté abierta. Todo va a la bandeja ACARS y, si el plugin AEA ACARS contesta, también a la CDU del Zibo.
-import { watchXPlane, acarsState } from './xplane.js';
+import { watchXPlane, acarsState, ackAcars } from './xplane.js';
+import { hoppieSend } from './hoppie.js';
 import { boardingFinished, buildLoadsheet, buildOooi, buildPrelim } from './acars.js';
 import { postAcars } from './acarsbox.js';
 import { store, flightKey } from './store.js';
@@ -62,7 +63,27 @@ export function startAcarsWatch() {
   started = true;
   telemetry.subscribe(onTelemetry);
   const probe = async () => {
-    if (await acarsState()) watchXPlane(onGround); else setTimeout(probe, 30000);
+    if (await acarsState()) { watchXPlane(onGround); outLoop(); } else setTimeout(probe, 30000);
+  };
+  // Lo que el piloto escribe en la página ACARS de la CDU (texto libre) sale por Hoppie y se avisa al plugin
+  let outBusy = false, lastWarn = 0;
+  const outLoop = async () => {
+    if (!outBusy) {
+      outBusy = true;
+      try {
+        const a = await acarsState();
+        for (const o of a?.acars?.out || []) {
+          const r = await hoppieSend(o.to, o.packet, o.type);
+          if (r.ok) toast(T(`ACARS: mensaje mandado a ${o.to}.`, `ACARS: message sent to ${o.to}.`), 'ok');
+          else if (r.error === 'blocked' || r.error === 'config') { // se queda pendiente y se reintenta; el aviso sale una vez por minuto como mucho
+            if (Date.now() - lastWarn > 60000) { lastWarn = Date.now(); toast(r.error === 'config' ? T('ACARS: pon tu código de Hoppie en Ajustes.', 'ACARS: enter your Hoppie code in Settings.') : T('ACARS: no se pudo conectar con Hoppie.', 'ACARS: could not reach Hoppie.'), 'warn'); }
+            continue;
+          } else toast(`Hoppie: ${r.error}`, 'warn');
+          await ackAcars(o.seq);
+        }
+      } finally { outBusy = false; }
+    }
+    setTimeout(outLoop, 3000);
   };
   probe();
 }
