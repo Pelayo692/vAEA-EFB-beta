@@ -25,6 +25,8 @@ const DEFAULTS = {
     hiddenBookings: [], dismissedNewer: 0,     // reservas de vAMSYS que el piloto ha quitado de la EFB (la reserva sigue en vAMSYS)
     dismissedOfp: 0,        // plan de SimBrief (fecha de generación) que el piloto ha quitado: no se vuelve a cargar solo
     mapNight: true,
+    localTimeZone: '',      // '' = zona del dispositivo; la fija el Reloj mundial (cabecera e Inicio)
+    miniApps: { installed: [], names: {}, clockTab: 'mundial', clockCities: ['madrid', 'londres', 'nuevayork', 'dubai'] },
     netLayers: { atc: false, app: false, ctr: false, pilots: false }, // red online (VATSIM) que se ve en el mapa
     logbookAnim: true,      // giro de letras y de páginas en el Logbook
     alertSounds: false,     // tonos de aviso (atención y actúa ya)

@@ -12,7 +12,10 @@ export const APPS = [
   { id: 'logbook', label: 'Logbook', icon: 'book', tint: ['#3447b8', '#0b1236'], load: () => import('./views/logbook.js') },
   { id: 'fallos', label: lang === 'en' ? 'Failures' : 'Fallos', icon: 'warn', tint: ['#ff7f6e', '#cf2438'], load: () => import('./views/fallos.js') },
   { id: 'zibo', label: 'Zibo', icon: 'ground', tint: ['#3f8cff', '#1b3fa0'], load: () => import('./views/zibo.js') },
+  { id: 'tienda', label: 'App Store', icon: 'layers', tint: ['#3f8cff', '#1b3fa0'], load: () => import('./views/appstore.js') },
   { id: 'ajustes', label: 'Settings', icon: 'gear', tint: ['#b4bdc9', '#6f7b8b'], load: () => import('./views/settings.js') },
 ];
+// Reloj es app entera, pero se entra desde la tienda: no va como icono en Inicio.
+export const CLOCK_APP = { id: 'reloj', label: 'Reloj', icon: 'clock', load: () => import('./views/reloj.js') };
 export const PROFILE = { id: 'perfil', label: 'Profile', icon: 'user', load: () => import('./views/profile.js') };
 export const HOME = { id: 'inicio', load: () => import('./views/home.js') };

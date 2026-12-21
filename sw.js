@@ -1,6 +1,6 @@
 // Service worker mínimo: red primero (así siempre ves la versión nueva) y copia local si no hay conexión.
 // Solo cachea archivos de esta misma web; nunca las llamadas a vAMSYS, SimBrief ni meteorología.
-const CACHE = 'efb-v1.1.11';
+const CACHE = 'efb-v1.1.12';
 
 self.addEventListener('install', (e) => { self.skipWaiting(); });
 

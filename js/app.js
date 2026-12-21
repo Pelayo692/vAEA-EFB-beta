@@ -7,7 +7,8 @@ import { handleCallback, isLoggedIn, isConfigured, login, redirectUri } from './
 import * as session from './session.js';
 import { h, icon, clear, fmtClock, toast, reloadButton } from './util.js';
 import { note } from './ui.js';
-import { APPS, HOME, PROFILE } from './apps.js';
+import { APPS, HOME, PROFILE, CLOCK_APP } from './apps.js';
+import { mountClockOverlay } from './miniapps-ui.js';
 import { avatarEl } from './avatar.js';
 import { shownName } from './streamer.js';
 import { installSimGuard } from './simguard.js';
@@ -24,7 +25,7 @@ startHoppie();
 installSimDrag();
 installSimSelect();
 
-const ROUTES = [[HOME.id, 'Inicio', 'home', HOME.load], ...APPS.map((a) => [a.id, a.label, a.icon, a.load]), [PROFILE.id, PROFILE.label, PROFILE.icon, PROFILE.load]];
+const ROUTES = [[HOME.id, 'Inicio', 'home', HOME.load], ...APPS.map((a) => [a.id, a.label, a.icon, a.load]), [PROFILE.id, PROFILE.label, PROFILE.icon, PROFILE.load], [CLOCK_APP.id, CLOCK_APP.label, CLOCK_APP.icon, CLOCK_APP.load]];
 
 // ── Tema y marca ───────────────────────────────────────────────────────────
 function inkFor(hex) {
@@ -118,7 +119,10 @@ function start() {
   // Una pantalla puede quedarse el toque de la casa para volver atrás dentro de sí misma (Flight: de un widget a la cuadrícula).
   const homeBtn = h('a', { class: 'home-btn', href: `#/${HOME.id}`, 'aria-label': 'Volver a la pantalla de inicio', title: 'Inicio',
     onClick: (e) => { if (!window.dispatchEvent(new CustomEvent('efb:home', { cancelable: true }))) e.preventDefault(); } }, icon('home', 26));
-  root.append(h('div', { id: 'app' }, top, main, homeBtn));
+  if (start.clockOverlayCleanup) start.clockOverlayCleanup();
+  const clockOverlay = mountClockOverlay(store);
+  start.clockOverlayCleanup = clockOverlay._cleanup;
+  root.append(h('div', { id: 'app' }, top, main, homeBtn, clockOverlay));
 
   const paintChip = () => {
     const { flight } = store.get();
@@ -128,7 +132,7 @@ function start() {
     chip.append(h('span', { class: `dot ${telemetry.status === 'off' ? '' : telemetry.status}`, title: `Simulador: ${{ off: 'desconectado', connecting: 'conectando', live: 'en directo', lost: 'sin señal' }[telemetry.status]}` }),
       h('span', {}, flight.callsign || 'Sin indicativo'), h('span', { class: 'muted hide-sm' }, `${flight.dep.icao || '—'} → ${flight.arr.icao || '—'}`));
   };
-  const tick = () => { const n = Date.now(); clockZ.textContent = `${fmtClock(n, { utc: true })}Z`; clockL.textContent = `Local ${fmtClock(n)}`; };
+  const tick = () => { const n = Date.now(); clockZ.textContent = `${fmtClock(n, { utc: true })}Z`; clockL.textContent = `Local ${fmtClock(n, { timeZone: store.get().settings.localTimeZone || '' })}`; };
   tick(); setInterval(() => { if (!document.hidden) tick(); }, 5000);
   paintChip(); paintTheme();
 

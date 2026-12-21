@@ -16,10 +16,13 @@ export function mount(root, ctx) {
   root.append(home);
 
   const clockL = h('b', {}), clockZ = h('b', {}), dateEl = h('div', { class: 'dt' });
-  const date = new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: 'long' });
   const tick = () => {
     const n = Date.now();
-    clockL.textContent = fmtClock(n);
+    const tz = store.get().settings.localTimeZone || '';
+    let date;
+    try { date = new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: 'long', ...(tz ? { timeZone: tz } : {}) }); }
+    catch { date = new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: 'long' }); }
+    clockL.textContent = fmtClock(n, { timeZone: tz });
     clockZ.textContent = fmtClock(n, { utc: true });
     const d = date.format(n);
     dateEl.textContent = d.charAt(0).toUpperCase() + d.slice(1);

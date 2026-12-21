@@ -114,7 +114,14 @@ export function toMs(v) {
 
 export const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
-export function fmtClock(ms, { utc = false, seconds = false } = {}) {
+export function fmtClock(ms, { utc = false, seconds = false, timeZone = '' } = {}) {
+  if (timeZone && !utc) {
+    try {
+      const opts = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone };
+      if (seconds) opts.second = '2-digit';
+      return new Intl.DateTimeFormat('es-ES', opts).format(new Date(ms));
+    } catch { /* zona inválida: hora del dispositivo */ }
+  }
   const d = new Date(ms);
   const p = (n) => String(n).padStart(2, '0');
   const hh = utc ? d.getUTCHours() : d.getHours();
