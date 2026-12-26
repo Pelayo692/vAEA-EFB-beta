@@ -110,11 +110,17 @@ export function buildGround(flight) {
     [S('rect', { x: -32, y: -13, width: 64, height: 26, rx: 8, class: 'gd-eqbody' }), S('rect', { x: -14, y: -9, width: 28, height: 14, rx: 4, class: 'gd-eqbody thinline' }),
      wheel2(-20, 15, 5.5), wheel2(20, 15, 5.5), S('path', { d: 'M0 13V34', class: 'gd-eqmark thin' })], null);
 
-  // Finger: solo sale en el dibujo si hay uno que llega a la L1. Rotonda, tubo que se ensancha y cabina pegada a la puerta
-  eq('jetway', 150, 150, T('Finger', 'Jetway'), () => act({ a: 'jetway' }, ['docked', 'coming'].includes(refs.s?.jetway?.st) ? T('El finger se retira.', 'Jetway retracting.') : T('El finger va hacia el avión.', 'Jetway on its way.')),
+  // Finger: se pone y se quita como la GPU, esté la puerta abierta o cerrada. Si no se ve ninguno que llegue se pide igual (por si es de otro complemento) y se avisa
+  const jetway = () => {
+    const jw = refs.s?.jetway;
+    if (!jw) { toast(T('Actualiza el plugin de X-Plane para usar el finger.', 'Update the X-Plane plugin to use the jetway.'), 'error'); return; }
+    if (['docked', 'coming'].includes(jw.st)) act({ a: 'jetway' }, T('El finger se retira.', 'Jetway retracting.'));
+    else act({ a: 'jetway' }, jw.avail ? T('El finger va hacia el avión.', 'Jetway on its way.') : T('Pedido, pero no veo ningún finger que llegue a este stand.', 'Requested, but no jetway seems to reach this stand.'));
+  };
+  // Rotonda, tubo que se ensancha y cabina pegada a la puerta
+  eq('jetway', 150, 150, T('Finger', 'Jetway'), jetway,
     [S('circle', { cx: -72, cy: 14, r: 15, class: 'gd-eqbody' }), S('path', { d: 'M-58 4L6 -10L10 12L-56 24Z', class: 'gd-eqbody' }), S('path', { d: 'M6 -14L70 -14L74 14L10 16Z', class: 'gd-eqbody' }),
      S('circle', { cx: 86, cy: 0, r: 17, class: 'gd-eqbody' }), S('path', { d: 'M100 -12H112V12H100Z', class: 'gd-eqbody' }), S('path', { d: 'M22 -14V15M38 -14V15M54 -14V14M-40 0V20M-22 -4V17M-4 -8V14', class: 'gd-eqmark thin' })], null);
-  refs.eq.jetway.style.display = 'none';
 
   // Ruedas y calzos
   const wheel = (x, y) => S('rect', { x: x - 3, y: y - 9, width: 6, height: 18, rx: 2, class: 'gd-wheel' });
@@ -232,7 +238,8 @@ export function buildGround(flight) {
       h('button', { class: 'btn', type: 'button', onClick: () => act({ a: 'pb_disconnect' }) }, T('Desconectar', 'Disconnect')),
       h('button', { class: 'btn', type: 'button', onClick: () => act({ a: 'pb_reconnect' }) }, T('Reconectar', 'Reconnect')),
       h('button', { class: 'btn ghost', type: 'button', onClick: () => act({ a: 'pb_stop' }) }, T('Parar', 'Stop')),
-      refs.chockBtn = h('button', { class: 'btn', type: 'button', 'aria-pressed': 'false', onClick: () => act({ a: 'chocks' }) }, T('Calzos y conos', 'Chocks and cones')))),
+      refs.chockBtn = h('button', { class: 'btn', type: 'button', 'aria-pressed': 'false', onClick: () => act({ a: 'chocks' }) }, T('Calzos y conos', 'Chocks and cones')),
+      refs.jwBtn = h('button', { class: 'btn', type: 'button', 'aria-pressed': 'false', onClick: jetway }, T('Poner finger', 'Connect jetway')))),
     panel('De-icing / anti-icing', h('div', { class: 'stack' },
       h('p', { class: 'muted' }, T('Llama al camión del Zibo: de-icing para quitar la nieve y el hielo de las alas, y anti-icing para que no vuelva a formarse antes de despegar.', 'Calls the Zibo truck: de-icing clears snow and ice from the wings, anti-icing keeps it from forming again before takeoff.')),
       h('button', { class: 'btn primary', type: 'button', onClick: () => callDeice() }, T('Pedir el de-icing', 'Request de-icing')))),
@@ -263,8 +270,9 @@ export function buildGround(flight) {
     if (refs.chockBtn) refs.chockBtn.textContent = s.chocks ? T('Quitar calzos y conos', 'Remove chocks and cones') : T('Poner calzos y conos', 'Place chocks and cones');
     refs.eq.asu.classList.toggle('on', !!s.asu);
     const jw = s.jetway; // los plugins de antes no lo mandan
-    refs.eq.jetway.style.display = jw && (jw.avail || jw.st !== 'free') ? '' : 'none';
+    const jwOn = !!jw && ['coming', 'docked'].includes(jw.st);
     refs.eq.jetway.classList.toggle('on', !!jw && jw.st !== 'free');
+    if (refs.jwBtn) { refs.jwBtn.setAttribute('aria-pressed', String(jwOn)); refs.jwBtn.textContent = jwOn ? T('Quitar finger', 'Remove jetway') : T('Poner finger', 'Connect jetway'); }
     refs.eq.fuel.classList.toggle('on', !!f.truck);
     refs.eq.tug.classList.toggle('on', !!s.pb?.started);
     // Combustible dentro de las alas y el depósito central

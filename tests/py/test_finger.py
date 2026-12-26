@@ -137,4 +137,8 @@ for why, lat, lon, eng in (('sin finger', a2, o2, [0, 0]), ('motores en marcha',
     pl.board_cmd({'what': 'pax', 'pax': 24, 'speed': 'fast'})
     ok(P.JW_CMD not in CMDS and OPEN1 in CMDS and OPEN4 in CMDS and pl.board_state()['by'] == 'stairs', (why, CMDS))
     run(pl, 5); ok(DR[Z + 'jetway_nearest'] == 9.0, why)
+pl = reset(a, o); run.k = 0                              # botón suelto: con la puerta cerrada, y con la puerta ya abierta
+pl.run_msg({'a': 'jetway'}); run(pl, 65); ok(CMDS == [P.JW_CMD] and pl.jw['st'] == 'docked', CMDS)
+run(pl, 200); ok(CMDS == [P.JW_CMD], 'nadie lo quita solo'); pl.run_msg({'a': 'jetway'}); run(pl, 65); ok(pl.jw['st'] == 'free' and len(CMDS) == 2, CMDS)
+DR['737u/doors/L1'] = 1; DR[Z + 'jetway_nearest'] = 9.0; pl.run_msg({'a': 'jetway'}); run(pl, 1); ok(DR[Z + 'jetway_nearest'] == 0.0, 'la escalera se esconde aunque la L1 ya estuviera abierta')
 print(f'finger: {n} comprobaciones bien')
