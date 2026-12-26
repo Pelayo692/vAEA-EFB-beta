@@ -154,18 +154,10 @@ export const DIVS = [
 ];
 
 // Avión visto desde arriba (lienzo de 900 × 420).
-const half = (d) => `<path class="a-plane" d="${d}"/>`;
-const mir = (d) => d.replace(/([ML])(\d+(?:\.\d+)?) (\d+(?:\.\d+)?)/g, (m, c, x, y) => `${c}${900 - Number(x)} ${y}`);
-export const HUB_ART = `<defs><linearGradient id="zfg-plane" x1="0" x2="1"><stop offset="0" stop-color="#3b5276"/><stop offset=".5" stop-color="#6486b4"/><stop offset="1" stop-color="#3b5276"/></linearGradient></defs>
-${half('M428 190 L262 268 L255 286 L428 262 Z')}${half(mir('M428 190 L262 268 L255 286 L428 262 Z'))}
-${half('M428 352 L350 382 L346 394 L428 380 Z')}${half(mir('M428 352 L350 382 L346 394 L428 380 Z'))}
-<path class="a-plane" d="M450 10 C464 10 472 34 472 68 L472 318 C472 354 464 388 450 410 C436 388 428 354 428 318 L428 68 C428 34 436 10 450 10Z"/>
-<path class="a-plane eng" d="M345 201 C353 201 357 212 357 226 C357 240 353 251 345 251 C337 251 333 240 333 226 C333 212 337 201 345 201Z"/>
-<path class="a-plane eng" d="M555 201 C563 201 567 212 567 226 C567 240 563 251 555 251 C547 251 543 240 543 226 C543 212 547 201 555 201Z"/>
-<path class="a-win" d="M438 44 Q450 36 462 44 L459 55 L441 55 Z"/>
-<path class="a-seam" d="M444 90 V308 M456 90 V308"/>`;
+// Imagen propia del 737-800 (la misma maqueta que usa Ground). Escala: 10,13 unidades por metro, morro en y = 10.
+export const HUB_ART = '<image href="img/ground/avion.webp" x="263.600" y="5.900" width="372.800" height="413.300"/>';
 export const HUB = [
   // [apartado, lado, fila, punto del avión]
-  ['nav', 'l', 0, [450, 34]], ['eng1', 'l', 1, [345, 226]], ['hyd', 'l', 2, [394, 240]], ['elecgen', 'l', 3, [450, 266]], ['apu', 'l', 4, [450, 394]],
-  ['press', 'r', 0, [450, 150]], ['birds', 'r', 1, [555, 206]], ['eng2', 'r', 2, [555, 230]], ['bleed', 'r', 3, [506, 242]], ['elecbus', 'r', 4, [450, 308]],
+  ['nav', 'l', 0, [450, 28]], ['eng1', 'l', 1, [400, 142]], ['hyd', 'l', 2, [428, 210]], ['elecgen', 'l', 3, [450, 262]], ['apu', 'l', 4, [450, 400]],
+  ['press', 'r', 0, [450, 120]], ['birds', 'r', 1, [500, 128]], ['eng2', 'r', 2, [500, 158]], ['bleed', 'r', 3, [474, 200]], ['elecbus', 'r', 4, [450, 300]],
 ];

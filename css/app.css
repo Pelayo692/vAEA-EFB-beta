@@ -3303,3 +3303,54 @@ body:has(.fwd-ghost) { cursor: grabbing; user-select: none; }
   .clock-window-toggle { align-items: flex-start; }
   .clock-pill-name { max-width: 110px; }
 }
+
+
+/* Zibo › Ground: foto cenital del avión con sus equipos y, al lado, qué hay puesto y una tarea cada vez */
+.gx { --gx-h: calc(100vh - 215px); display: grid; grid-template-columns: minmax(0, calc(var(--gx-h) * .844)) minmax(360px, 640px); justify-content: center; gap: 20px; align-items: start; }
+.gx-left { position: sticky; top: 8px; display: grid; gap: 10px; justify-items: center; }
+.gx-stage { position: relative; overflow: hidden; width: 100%; aspect-ratio: 1380 / 1635; border-radius: 16px; background: #4a4c4e; container-type: inline-size; user-select: none; -webkit-user-select: none; }
+.gx-base, .gx-pic, .gx-tanks { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+.gx-pic { opacity: 0; transition: opacity .35s var(--ease), transform .7s var(--ease); }
+.p-tug { transform: translateY(-6%); } .p-gpu, .p-fuel, .p-asu, .p-beltF, .p-beltA, .p-catering { transform: translateX(7%); } .p-stairs, .p-stairsAft { transform: translateX(-7%); } .p-jetway { transform: translate(-7%, -4%); }
+.gx-pic.on { opacity: 1; transform: none; }
+.gx-pic.moving { opacity: .6; transform: translate(-2.5%, -1.5%); }
+.gx-tanks .edge { fill: rgba(8, 28, 52, .16); stroke: rgba(10, 40, 76, .5); stroke-width: .07; stroke-dasharray: .28 .2; }
+.gx-tanks rect:not(.edge) { fill: #00b3a4; fill-opacity: .58; transition: x .5s linear, y .5s linear, width .5s linear, height .5s linear; }
+.gx-qty { position: absolute; transform: translate(-50%, -50%); padding: .12em .5em; border-radius: 99px; font-size: max(11px, 2.05cqw); font-weight: 700; color: #fff; background: rgba(6, 22, 44, .78); white-space: nowrap; pointer-events: none; }
+.gx-stage button { font: inherit; border: 0; cursor: pointer; }
+.gx-hit { position: absolute; transform: translate(-50%, -50%); background: transparent; border-radius: 12px; z-index: 1; }
+.gx-add { position: absolute; transform: translate(-50%, -50%); z-index: 1; display: inline-flex; align-items: center; min-height: 34px; padding: 0 12px 0 10px; border-radius: 99px; font-size: max(12px, 2.1cqw) !important; font-weight: 600 !important; color: #fff; background: rgba(14, 18, 24, .62); box-shadow: inset 0 0 0 1px rgba(255,255,255,.34); white-space: nowrap; }
+.gx-add::before { content: '+'; margin-right: 6px; font-weight: 500; font-size: 1.25em; line-height: 1; color: #9fd4ff; }
+.gx-add:hover, .gx-add:active { background: rgba(9, 96, 186, .92); }
+.gx-door { position: absolute; z-index: 2; display: flex; align-items: center; gap: 5px; min-height: 40px; padding: 0 6px; background: none; color: #fff; font-size: max(12px, 2.1cqw) !important; font-weight: 700 !important; transform: translateY(-50%); white-space: nowrap; }
+.gx-door.l { transform: translate(-100%, -50%); flex-direction: row-reverse; margin-left: 7px; } .gx-door.r { margin-left: -7px; }
+.gx-door i { width: 6px; height: 24px; border-radius: 4px; background: #fff; box-shadow: 0 0 0 2px #0b1726; transition: background .2s, transform .25s var(--ease); }
+.gx-door span { padding: 2px 8px; border-radius: 99px; background: rgba(8, 14, 24, .74); transition: background .2s, color .2s; }
+.gx-door.open i { background: #ffb21f; transform: scaleY(1.25); } .gx-door.open span { background: #ffb21f; color: #221500; }
+.gx-door.moving i { animation: gx-blink .7s ease-in-out infinite alternate; }
+@keyframes gx-blink { to { opacity: .25; } }
+.gx-stage button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.gx-state { width: 100%; font-size: 14px; } .gx-state { display: flex; justify-content: center; }
+.gx-right { display: grid; gap: 14px; min-width: 0; }
+.gx-figs { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 10px 14px; padding: 2px 2px 0; }
+.gx-figs div { display: grid; gap: 1px; } .gx-figs span { font-size: 14px; color: var(--muted); } .gx-figs b { font-size: 23px; font-weight: 600; line-height: 1.15; white-space: nowrap; }
+.gx-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.gx-tile { display: grid; justify-items: start; gap: 1px; min-height: 88px; padding: 10px 12px; text-align: left; border-radius: 13px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; transition: background .2s, border-color .2s; }
+.gx-tile:hover { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); }
+.gx-tile b { font-size: 15px; font-weight: 600; line-height: 1.2; } .gx-tile span { font-size: 13px; color: var(--muted); }
+.gx-ico { width: 24px; height: 24px; margin-bottom: 5px; fill: none; stroke: var(--muted); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.gx-tile.on { background: color-mix(in srgb, var(--ok) 17%, var(--surface)); border-color: color-mix(in srgb, var(--ok) 62%, var(--line)); }
+.gx-tile.on .gx-ico { stroke: var(--ok); } .gx-tile.on span { color: var(--ok); }
+.gx-tabs { display: flex; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); padding: 0 6px; }
+.gx-tabs button { flex: 1 0 auto; min-height: 48px; padding: 0 10px; border: 0; background: none; color: var(--muted); font-weight: 600; cursor: pointer; box-shadow: inset 0 -3px 0 transparent; }
+.gx-tabs button[aria-selected="true"] { color: var(--text); box-shadow: inset 0 -3px 0 var(--accent); }
+.gx-task { padding: 16px; min-height: 250px; }
+.gx.off .gx-pic { opacity: 0; } .gx.off .gx-stage button, .gx.off .gx-qty, .gx.off .gx-tanks { display: none; }
+.gx.off .gx-base { filter: grayscale(.7) brightness(.62); } .gx.off .gx-right { opacity: .5; pointer-events: none; }
+@media (max-width: 900px) { .gx { grid-template-columns: minmax(0, 1fr); } .gx-left { position: static; } .gx-stage { width: 100%; } .gx-figs { grid-template-columns: repeat(2, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .gx-pic, .gx-door i { transition: none; } .gx-door.moving i { animation: none; } }
+/* En el móvil los nombres se pisarían: los equipos se ponen con los botones de debajo */
+@container (max-width: 460px) { .gx-add { display: none; } }
+@media (max-width: 520px) { .gx-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .gx-tabs { flex-wrap: wrap; } .gx-tabs button { flex: 1 0 40%; } }
+.gx-task .gd-bgo .btn { flex: 1 1 auto; }
+.gx .gd-ftarget[style*='-10px'], .gx .gd-ftarget[style*='left: 0%'] { display: none; }
