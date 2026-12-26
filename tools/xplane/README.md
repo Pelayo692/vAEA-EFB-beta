@@ -27,6 +27,9 @@ El plugin escribe él mismo la carga del Zibo (`laminar/B738/tab/zone1..5_payloa
 - Cantidades: las del plan de SimBrief (pasajeros y bodegas = payload − pasajeros × peso por pasajero) o las que escribas.
 - Reparte pasajeros entre las 5 zonas según `laminar/B738/std_pax_num`, y la carga 45 % delantera / 55 % trasera.
 - Al empezar abre L1 y L2 (el Zibo saca solo las escaleras al abrirse las puertas) para pasajeros, y las dos bodegas para carga; cierra cada grupo en cuanto termina su parte.
+- **Finger**: si hay un finger nativo de X-Plane 12 que llega a la L1, con el avión parado y los motores apagados, el embarque lo llama (`sim/ground_ops/jetway`), espera a que se acople (60 s), abre solo L1 y lo retira 20 s después de cerrar la puerta. Si no lo hay, L1 y L2 con sus escaleras, como siempre. Al desembarcar se queda puesto. Si ya lo habías puesto tú, lo usa y no lo quita.
+  Los fingers se buscan en los `apt.dat` instalados (filas 1500), en el orden de `scenery_packs.ini`, una vez por aeropuerto. Con openSAM también valen los de SAM. Para que el Zibo no saque su escalera delantera se le pone `laminar/B738/jetway_nearest` a 0 mientras el finger está puesto.
+  Prueba: `python3 tests/py/test_finger.py`.
 - Catering: botón «Catering (R2)» (y automático con «Todo»): abre la puerta trasera derecha, el Zibo saca solo el camión de catering, y la cierra a los 6 min (rápido 1 min, instantáneo 8 s). Es solo visual: no cambia pesos.
 
 ## Plan en el Zibo (UPLINK automático)

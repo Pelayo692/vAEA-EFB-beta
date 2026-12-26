@@ -77,7 +77,7 @@ const MAX_GROUND_BODY = 4000;
 const GROUND_STALE_MS = 8000;      // sin estado desde hace más: el plugin se da por desconectado
 const WATCH_MS = 20000;            // la EFB ha mirado hace menos: el plugin sube el estado cada segundo
 const CMD_TTL_MS = 25000;
-const GROUND_ACTIONS = ['catering', 'board', 'board_stop', 'uplink', 'gpu', 'chocks', 'stairs', 'asu', 'fuel_truck', 'pb_planner', 'pb_start', 'pb_disconnect', 'pb_reconnect', 'pb_stop', 'door_open', 'door_close', 'fuel'];
+const GROUND_ACTIONS = ['jetway', 'catering', 'board', 'board_stop', 'uplink', 'gpu', 'chocks', 'stairs', 'asu', 'fuel_truck', 'pb_planner', 'pb_start', 'pb_disconnect', 'pb_reconnect', 'pb_stop', 'door_open', 'door_close', 'fuel'];
 const GROUND_DOORS = ['L1', 'R1', 'L2', 'R2', 'FwdCargo', 'AftCargo'];
 
 /** Orden válida o null. */

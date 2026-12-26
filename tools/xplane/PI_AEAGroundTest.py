@@ -11,6 +11,7 @@ Solo acepta peticiones desde el EFB (pelayo692.github.io) o desde localhost.
 Instalación: copiar a  <X-Plane>/Resources/plugins/PythonPlugins/   (Zibo cargado, avión parado en tierra)
 """
 import json
+import math
 import os
 import queue
 import re
@@ -35,6 +36,7 @@ WATCH = [
 ]
 
 
+JW_CMD = 'sim/ground_ops/jetway'
 PORT = 8765
 ALLOWED = ('https://pelayo692.github.io', 'http://localhost', 'http://127.0.0.1')
 DOORS = {'L1': 1, 'R1': 5, 'L2': 4, 'R2': 8, 'FwdCargo': 9, 'AftCargo': 10}
@@ -135,6 +137,136 @@ class CloudLink(threading.Thread):
 UPLINK_DROP = ('fetch', 'aircraft', 'times', 'impacts', 'crew', 'notams', 'weather', 'sigmets', 'tracks', 'database_updates', 'files', 'images',
                'links', 'prefile', 'vatsim_prefile', 'ivao_prefile', 'pilotedge_prefile', 'poscon_prefile', 'map_data')
 USER_RE = re.compile(r'^[A-Za-z0-9_.-]{1,40}$')
+
+
+# ---------- fingers nativos de X-Plane 12 ----------
+# Las filas 1500 de los apt.dat dicen dónde está cada finger y cuánto se estira. Se leen los escenarios instalados en el
+# mismo orden que X-Plane (scenery_packs.ini) y manda el primero que tenga el aeropuerto donde está el avión.
+JW_RANGE = {0: (11.0, 23.0), 1: (14.0, 29.0), 2: (17.0, 38.0), 3: (20.0, 47.0)}  # largo mínimo y máximo (m) según el tamaño
+JW_CABIN = 2.8            # del centro de la cabina a la puerta (m)
+JW_DOOR_737 = (-1.9, -13.4)  # puerta L1 si el avión no la declara (m a la derecha, m hacia la cola)
+APT_NEAR = 3000.0
+
+
+def _xy(lat, lon, lat0, lon0):
+    """Metros al este y al norte de (lat0, lon0)."""
+    return ((lon - lon0 + 540) % 360 - 180) * 111320.0 * math.cos(math.radians(lat0)), (lat - lat0) * 111132.0
+
+
+def _wrap(a):
+    return (a + 180.0) % 360.0 - 180.0
+
+
+def apt_files(system_path):
+    """apt.dat activos, de más a menos prioridad. El último es el de los aeropuertos globales."""
+    glob = os.path.join(system_path, 'Global Scenery', 'Global Airports', 'Earth nav data', 'apt.dat')
+    out, seen_glob = [], False
+    try:
+        with open(os.path.join(system_path, 'Custom Scenery', 'scenery_packs.ini'), encoding='utf-8', errors='replace') as f:
+            lines = f.read().splitlines()
+    except OSError:
+        lines = []
+    for ln in lines:
+        if not ln.startswith('SCENERY_PACK '):
+            continue
+        name = ln[len('SCENERY_PACK '):].strip()
+        if name.startswith('*'):
+            if 'GLOBAL' in name.upper():
+                out.append(glob)
+                seen_glob = True
+            continue
+        base = name if os.path.isabs(name) or re.match(r'^[A-Za-z]:', name) else os.path.join(system_path, name)
+        out.append(os.path.join(base, 'Earth nav data', 'apt.dat'))
+    if not seen_glob:
+        out.append(glob)
+    return [p for p in out if os.path.isfile(p)]
+
+
+APT_ROW = re.compile(rb'^(?:1|16|17|100|1300|1500)[ \t][^\r\n]*', re.M)
+
+
+def scan_apt(path, lat, lon, stop=None, block=1 << 18):
+    """Aeropuertos de un apt.dat con pista o parking a menos de 3 km: {icao: [filas 1500]}. Lee a trozos para no dar tirones al simulador."""
+    # Los trozos sin la latitud del avión ni sus vecinas (décima de grado) se saltan: el archivo global pasa de 300 MB
+    keys = None if abs(lat) < 10 else {f'{math.floor(abs(lat) * 10 + k) / 10:.1f}'.encode() for k in (-1, 0, 1)}
+    found, near, head, tail = {}, set(), b'', b''
+    with open(path, 'rb') as f:
+        while True:
+            if stop is not None and stop.is_set():
+                return {}
+            raw = f.read(block)
+            data = tail + raw
+            if raw:
+                cut = data.rfind(b'\n') + 1
+                data, tail = data[:cut], data[cut:]
+            if keys is None or any(k in data for k in keys):
+                for m in APT_ROW.finditer(data):
+                    t = m.group(0).split()
+                    try:
+                        code = t[0]
+                        if code in (b'1', b'16', b'17'):
+                            head = t[4]
+                            continue
+                        a, o = (float(t[9]), float(t[10])) if code == b'100' else (float(t[1]), float(t[2]))
+                        if math.hypot(*_xy(a, o, lat, lon)) > APT_NEAR:
+                            continue
+                        near.add(head)
+                        if code == b'1500':
+                            found.setdefault(head, []).append((a, o, float(t[3]), int(t[5])))
+                    except (ValueError, IndexError):
+                        continue
+            else:
+                i = max(data.rfind(b'\n1 '), data.rfind(b'\n16 '), data.rfind(b'\n17 '))
+                if i >= 0:
+                    t = data[i + 1:data.find(b'\n', i + 1)].split()
+                    head = t[4] if len(t) > 4 else head
+            if not raw:
+                return {h.decode('ascii', 'replace'): found.get(h, []) for h in near}
+            time.sleep(0.001)
+
+
+def find_jetways(system_path, lat, lon, stop=None):
+    """(fingers del aeropuerto donde está el avión, texto con el origen)."""
+    for path in apt_files(system_path):
+        try:
+            res = scan_apt(path, lat, lon, stop)
+        except OSError:
+            continue
+        if res:
+            jws = [j for rows in res.values() for j in rows]
+            pack = os.path.basename(os.path.dirname(os.path.dirname(path)))
+            return jws, f"{'/'.join(sorted(res))} en {pack}"
+    return [], 'sin aeropuerto cerca'
+
+
+def reachable(jws, lat, lon, psi, door):
+    """Distancia (m) al finger que llega a la puerta delantera izquierda, o None. Mismos límites que usa X-Plane."""
+    dx, dz = door
+    if dx > -0.5 or abs(dz) < 1.0:
+        dx, dz = JW_DOOR_737
+    h = math.radians(psi)
+    fwd, right = (math.sin(h), math.cos(h)), (math.cos(h), -math.sin(h))
+    door_e = dx * right[0] - dz * fwd[0]
+    door_n = dx * right[1] - dz * fwd[1]
+    cab = (door_e - JW_CABIN * right[0], door_n - JW_CABIN * right[1])  # centro de la cabina cuando está acoplada
+    best = None
+    for la, lo, install, size in jws:
+        if size >= 10:            # finger solo para la segunda puerta
+            continue
+        e, n = _xy(la, lo, lat, lon)
+        ve, vn = cab[0] - e, cab[1] - n
+        length = math.hypot(ve, vn)
+        lo_m, hi_m = JW_RANGE.get(size, JW_RANGE[3])
+        if not lo_m - 0.5 <= length <= hi_m + 0.5:
+            continue
+        brg = math.degrees(math.atan2(ve, vn))
+        if not -95.0 <= _wrap(brg - install) <= 50.0:
+            continue
+        if not -95.0 <= _wrap(psi + 90.0 - brg) <= 75.0:
+            continue
+        if best is None or length < best:
+            best = length
+    return best
 
 
 def _descent_winds(source, layout):
@@ -326,7 +458,7 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             return self._send(400, {'error': 'JSON no válido'})
         a = msg.get('a')
-        if a in ACTIONS or a in ('door_open', 'door_close', 'fuel', 'board', 'board_stop', 'uplink', 'catering'):
+        if a in ACTIONS or a in ('door_open', 'door_close', 'fuel', 'board', 'board_stop', 'uplink', 'catering', 'jetway'):
             Shared.inbox.put(msg)
             return self._send(200, {'queued': a})
         self._send(400, {'error': 'acción desconocida'})
@@ -384,6 +516,9 @@ class PythonInterface:
         self.up_metar_at = 0
         self.bd = {'active': False, 'pax_t': 0, 'cargo_t': 0, 'speed': 'real', 'wait': 0.0, 'pf': 0.0, 't': time.time()}
         self.pending = None
+        self.jw = {'rows': [], 'src': '', 'at': None, 'busy': False, 'avail': None, 'st': 'free', 'until': 0.0, 'pos': None,
+                   'mine': False, 'leave': 0.0, 'hide': None, 'cmd': None}
+        self.jw_stop = threading.Event()
         self.up_load_user()
         self.snaps = {}
         self.snapjob = None
@@ -398,6 +533,7 @@ class PythonInterface:
                 ('Calzos y conos: poner / quitar', self.cmdf(Z + 'toggle_switch/chock')),
                 ('Escalera: sacar / guardar', self.cmdf(Z + 'airstairs_toggle')),
                 ('Aire de arranque (ASU): alternar', self.cmdf(Z + 'asu_toggle')),
+                ('Finger: llamar / retirar', self.jw_cmd),
             ]),
             ('Combustible', [
                 ('Pedir 6000 kg y llamar al camión', lambda: self.fuel(6000)),
@@ -435,6 +571,11 @@ class PythonInterface:
                 xp.appendMenuItem(sub, label, len(self.actions) - 1)
         self.start_server()
         self.start_cloud()
+        self.jw_stop.clear()
+        self.jw['cmd'] = xp.findCommand(JW_CMD)
+        if self.jw['cmd']:
+            xp.registerCommandHandler(self.jw['cmd'], self.jw_seen, 1, None)
+        xp.registerFlightLoopCallback(self.jw_frame, 1.0, None)
         xp.registerFlightLoopCallback(self.loop, 0.5, None)
         log('menú listo en Plugins > AEA Ground')
         return 1
@@ -451,6 +592,14 @@ class PythonInterface:
                 self.server.shutdown()
                 self.server.server_close()
                 self.server = None
+        except Exception:
+            pass
+        self.jw_stop.set()
+        try:
+            if self.jw['cmd']:
+                xp.unregisterCommandHandler(self.jw['cmd'], self.jw_seen, 1, None)
+                self.jw['cmd'] = None
+            xp.unregisterFlightLoopCallback(self.jw_frame, None)
         except Exception:
             pass
         try:
@@ -520,6 +669,7 @@ class PythonInterface:
             'chocks': num(Z + 'fms/chock_status') > 0,
             'stairs': num(Z + 'airstairs_hide', d=1) == 0 or num(Z + 'fwd_stairs_hide', d=1) == 0,
             'stairsAft': num(Z + 'aft_stairs_hide', d=1) == 0,
+            'jetway': self.jw_state(),
             'asu': num(Z + 'engine/engine_air_start') > 0 or num(Z + 'engine/hide_asu', d=1) == 0,
             'asuRaw': {'hide': num(Z + 'engine/hide_asu', d=-1), 'start': num(Z + 'engine/engine_air_start', d=-1), 'starter': num(Z + 'engine/engine_air_starter', d=-1)},
             'board': self.board_state(),
@@ -535,7 +685,7 @@ class PythonInterface:
 
     def run_msg(self, msg):
         a = msg.get('a') if isinstance(msg, dict) else None
-        if not (a in ACTIONS or a in ('door_open', 'door_close', 'fuel', 'board', 'board_stop', 'uplink', 'catering')):
+        if not (a in ACTIONS or a in ('door_open', 'door_close', 'fuel', 'board', 'board_stop', 'uplink', 'catering', 'jetway')):
             return
         try:
             if a in ACTIONS:
@@ -550,6 +700,8 @@ class PythonInterface:
                 self.board_cmd(msg)
             elif a == 'catering':
                 self.cat_cmd(msg.get('speed'))
+            elif a == 'jetway':
+                self.jw_cmd()
             elif a == 'uplink':
                 self.uplink_cmd(msg)
             elif a == 'board_stop':
@@ -719,6 +871,93 @@ class PythonInterface:
         c = self.cat
         return {'active': bool(c['active']), 'remain': round(max(0.0, c['until'] - time.time())) if c['active'] else 0}
 
+    # ---- finger: si hay uno que llega a la L1 se usa en vez de la escalera delantera
+    JW_SECONDS = 60.0   # lo que se le da para acoplarse o recogerse
+
+    def jw_tick(self):
+        """Dos veces por segundo: busca los fingers del aeropuerto (en otro hilo) y mira si alguno llega a la puerta."""
+        j, g = self.jw, self._getn
+        ground = g('sim/flightmodel/failures/onground_any') > 0
+        still = ground and g('sim/flightmodel/position/groundspeed') < 0.3
+        pos = (g('sim/flightmodel/position/latitude'), g('sim/flightmodel/position/longitude'))
+        if j['pos'] and (not ground or math.hypot(*_xy(*j['pos'], *pos)) > 4.0):
+            if j['st'] != 'free':
+                log('finger: el avión se ha movido, se da por retirado')
+            j.update(st='free', mine=False, leave=0.0, pos=None)     # el simulador lo recoge solo al mover el avión
+        if not still:
+            j['avail'] = None
+            return
+        if not j['busy'] and (j['at'] is None or math.hypot(*_xy(*j['at'], *pos)) > 4000.0):
+            j.update(busy=True, at=pos, rows=[], src='')
+            threading.Thread(target=self._jw_scan, args=(xp.getSystemPath(), pos), daemon=True).start()
+        now = time.time()
+        if j['st'] in ('coming', 'leaving') and now >= j['until']:
+            j['st'] = 'docked' if j['st'] == 'coming' else 'free'
+            if j['st'] == 'free':
+                j.update(mine=False, pos=None)
+        sam = g('opensam/jetway/status') if xp.findDataRef('opensam/jetway/status') else None
+        door = (g('sim/aircraft/view/acf_door_x'), g('sim/aircraft/view/acf_door_z'))
+        d = reachable(j['rows'], *pos, g('sim/flightmodel/position/psi'), door)
+        if sam in (1, 2):                                             # openSAM lo sabe mejor: también lleva los fingers de SAM
+            d = d or 1.0
+            if sam == 2 and j['st'] in ('free', 'coming'):
+                j.update(st='docked', pos=pos)
+        j['avail'] = d
+        if j['leave'] and now >= j['leave'] and j['st'] != 'coming':
+            j['leave'] = 0.0
+            if j['st'] == 'docked':
+                self.jw_cmd()
+
+    def _jw_scan(self, system_path, pos):
+        t0 = time.time()
+        try:
+            rows, src = find_jetways(system_path, *pos, self.jw_stop)
+        except Exception as e:
+            rows, src = [], f'error {e!r}'
+        self.jw.update(rows=rows, src=src, busy=False)
+        Shared.stats['jw_new'] = f'fingers: {len(rows)} ({src}, {time.time() - t0:.1f} s)'
+
+    def jw_ready(self):
+        """Hay finger para la L1 y el avión está como X-Plane lo pide: parado y con los motores apagados."""
+        return bool(self.jw['avail']) and self.jw['st'] != 'leaving' and not any(self._getn('sim/flightmodel/engine/ENGN_running', k) for k in (0, 1))
+
+    def jw_cmd(self):
+        self.cmdf(JW_CMD)()
+
+    def jw_seen(self, command, phase, refcon):
+        """Pasa por aquí cada vez que se pide el finger, lo pida la EFB, una tecla o el Zibo: así se sabe si está puesto."""
+        if phase == xp.CommandBegin and self.jw['avail']:
+            j = self.jw
+            out = j['st'] in ('free', 'leaving')
+            j.update(st='coming' if out else 'leaving', until=time.time() + self.JW_SECONDS, leave=0.0)
+            if out:
+                j['pos'] = (self._getn('sim/flightmodel/position/latitude'), self._getn('sim/flightmodel/position/longitude'))
+            log('finger: ' + ('viene' if out else 'se retira'))
+        return 1
+
+    def jw_frame(self, since_last, elapsed, counter, refcon):
+        """Con el finger puesto, el Zibo tiene que creer que lo tiene al lado: así no saca la escalera delantera ni los autobuses.
+        Su lista de fingers es fija y no trae los escenarios añadidos; el valor se repone en cada cuadro porque él lo recalcula."""
+        try:
+            if self.jw['st'] == 'free':
+                return 0.5
+            ref = xp.findDataRef(Z + 'jetway_nearest')
+            ok = bool(ref) and bool(xp.canWriteDataRef(ref))
+            if ok:
+                xp.setDataf(ref, 0.0)
+            if self.jw['hide'] is not ok:
+                self.jw['hide'] = ok
+                log('finger: escalera delantera del Zibo ' + ('escondida' if ok else 'NO se puede esconder (jetway_nearest es de solo lectura)'))
+            return -1
+        except Exception as e:
+            log(f'finger: {e!r}')
+            return 5.0
+
+    def jw_state(self):
+        j = self.jw
+        return {'avail': bool(j['avail']), 'st': j['st'], 'n': len(j['rows']), 'src': j['src'], 'busy': j['busy'],
+                'remain': round(max(0.0, j['until'] - time.time())) if j['st'] in ('coming', 'leaving') else 0}
+
     # ---- embarque propio (pasajeros y bodegas) con tiempos realistas
     BOARD_RATE = {'real': (0.2, 4.0, 30.0), 'fast': (1.2, 24.0, 5.0)}  # pax/s, kg/s, espera inicial (s)
 
@@ -753,6 +992,8 @@ class PythonInterface:
                 else:
                     xp.getDatavi(ref, v, idx, 1)
                 return float(v[0])
+            if t & xp.Type_Double:
+                return float(xp.getDatad(ref))
             return float(xp.getDataf(ref)) if t & xp.Type_Float else float(xp.getDatai(ref))
         except Exception:
             return 0.0
@@ -785,7 +1026,8 @@ class PythonInterface:
         pax, cargo, cap = self.board_now()
         b = self.bd
         return {'pax': pax, 'cargo': round(cargo), 'paxMax': cap, 'cargoMax': self.CARGO_MAX, 'active': bool(b['active']),
-                'paxTarget': b['pax_t'], 'cargoTarget': b['cargo_t'], 'speed': b['speed'], 'wait': round(max(0.0, b['wait']))}
+                'paxTarget': b['pax_t'], 'cargoTarget': b['cargo_t'], 'speed': b['speed'], 'wait': round(max(0.0, b['wait']) + (self.jw_state()['remain'] if b['active'] and b.get('by_jw') and self.jw['st'] == 'coming' else 0)),
+                'by': 'jetway' if b.get('by_jw') else 'stairs'}
 
     CARGO_MAX = 8500
 
@@ -794,9 +1036,18 @@ class PythonInterface:
         return self._getn('737u/doors/' + DOOR_DR[key]) > 0.02
 
     def _open_for(self, pax_work, cargo_work):
-        """Abre lo que hace falta para cargar: L1 y escalera para pasajeros, las dos bodegas para carga."""
+        """Abre lo que hace falta para cargar. Pasajeros: por el finger si hay uno (solo L1, cuando ya está puesto); si no, L1 y L2
+        con sus escaleras. Carga: las dos bodegas."""
         opened = self.bd.setdefault('opened', set())
-        if pax_work:
+        self.bd.update(by_jw=False, jw_in=False)
+        if pax_work and self.jw_ready():
+            self.bd['by_jw'] = True
+            self.jw['leave'] = 0.0
+            if self.jw['st'] == 'free':
+                self.jw['mine'] = True
+                self.jw_cmd()
+            log(f"embarque por el finger (a {self.jw['avail']:.0f} m, {self.jw['src']})")
+        elif pax_work:
             if not self._door_open('L1'):
                 self.cmdf('sim/flight_controls/door_open_1')()
                 opened.add('L1')
@@ -818,6 +1069,10 @@ class PythonInterface:
                 self.cmdf('sim/flight_controls/door_close_1')()
             if 'L2' in opened:
                 self.cmdf('sim/flight_controls/door_close_4')()
+            # El finger se va unos segundos después de cerrar la puerta, solo si lo trajo el embarque. Al desembarcar se queda puesto.
+            if self.bd.get('by_jw') and self.jw['mine'] and self.bd['pax_t'] > 0:
+                self.jw['leave'] = time.time() + 20.0
+            self.bd['by_jw'] = False
             opened.discard('L1')
             opened.discard('L2')
             opened.discard('stairs')
@@ -856,6 +1111,13 @@ class PythonInterface:
         b['t'] = now
         if not b['active']:
             return
+        if b.get('by_jw') and not b.get('jw_in') and b['speed'] != 'instant':
+            if self.jw['st'] == 'coming':
+                return                                    # nadie embarca hasta que el finger está puesto
+            b['jw_in'] = True
+            if not self._door_open('L1'):
+                self.cmdf('sim/flight_controls/door_open_1')()
+                b.setdefault('opened', set()).add('L1')
         pax, cargo, cap = self.board_now()
         if b['wait'] > 0:
             b['wait'] -= dt
@@ -941,6 +1203,13 @@ class PythonInterface:
         msg = Shared.stats.pop('cloud_new', None)
         if msg:
             log('nube: ' + msg)
+        msg = Shared.stats.pop('jw_new', None)
+        if msg:
+            log(msg)
+        try:
+            self.jw_tick()
+        except Exception as e:
+            log(f'error del finger: {e!r}')
         try:
             self.cat_step()
         except Exception as e:

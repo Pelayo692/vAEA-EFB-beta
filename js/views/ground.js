@@ -110,6 +110,12 @@ export function buildGround(flight) {
     [S('rect', { x: -32, y: -13, width: 64, height: 26, rx: 8, class: 'gd-eqbody' }), S('rect', { x: -14, y: -9, width: 28, height: 14, rx: 4, class: 'gd-eqbody thinline' }),
      wheel2(-20, 15, 5.5), wheel2(20, 15, 5.5), S('path', { d: 'M0 13V34', class: 'gd-eqmark thin' })], null);
 
+  // Finger: solo sale en el dibujo si hay uno que llega a la L1. Rotonda, tubo que se ensancha y cabina pegada a la puerta
+  eq('jetway', 150, 150, T('Finger', 'Jetway'), () => act({ a: 'jetway' }, ['docked', 'coming'].includes(refs.s?.jetway?.st) ? T('El finger se retira.', 'Jetway retracting.') : T('El finger va hacia el avión.', 'Jetway on its way.')),
+    [S('circle', { cx: -72, cy: 14, r: 15, class: 'gd-eqbody' }), S('path', { d: 'M-58 4L6 -10L10 12L-56 24Z', class: 'gd-eqbody' }), S('path', { d: 'M6 -14L70 -14L74 14L10 16Z', class: 'gd-eqbody' }),
+     S('circle', { cx: 86, cy: 0, r: 17, class: 'gd-eqbody' }), S('path', { d: 'M100 -12H112V12H100Z', class: 'gd-eqbody' }), S('path', { d: 'M22 -14V15M38 -14V15M54 -14V14M-40 0V20M-22 -4V17M-4 -8V14', class: 'gd-eqmark thin' })], null);
+  refs.eq.jetway.style.display = 'none';
+
   // Ruedas y calzos
   const wheel = (x, y) => S('rect', { x: x - 3, y: y - 9, width: 6, height: 18, rx: 2, class: 'gd-wheel' });
   plane.append(wheel(293, 122), wheel(307, 122), wheel(252, 322), wheel(262, 322), wheel(338, 322), wheel(348, 322));
@@ -191,7 +197,7 @@ export function buildGround(flight) {
     bar(T('Pasajeros', 'Passengers'), b.pax, b.active ? b.paxTarget : 0, b.paxMax, `${b.pax} / ${b.paxMax}${b.active ? ` → ${b.paxTarget}` : ''}`),
     bar(T('Carga y equipaje', 'Cargo and baggage'), b.cargo, b.active ? b.cargoTarget : 0, b.cargoMax, `${Math.round(b.cargo).toLocaleString(lang === 'en' ? 'en-GB' : 'es-ES')} kg${b.active ? ` → ${Math.round(b.cargoTarget).toLocaleString(lang === 'en' ? 'en-GB' : 'es-ES')}` : ''}`),
     refs.cat?.active ? h('div', { class: 'gd-truck' }, `${T('Catering: puerta R2 abierta', 'Catering: door R2 open')} · ${Math.floor(refs.cat.remain / 60)} min ${String(refs.cat.remain % 60).padStart(2, '0')} s`) : '',
-    b.active ? h('div', { class: 'gd-truck' }, `${T('Embarcando…', 'Boarding…')} ${eta(b)}`) : h('div', { class: 'muted' }, T('Parado.', 'Idle.')));
+    b.active ? h('div', { class: 'gd-truck' }, refs.s?.jetway?.st === 'coming' && b.by === 'jetway' ? `${T('Esperando al finger…', 'Waiting for the jetway…')} ${refs.s.jetway.remain} s` : `${b.by === 'jetway' ? T('Embarcando por el finger…', 'Boarding via jetway…') : T('Embarcando…', 'Boarding…')} ${eta(b)}`) : h('div', { class: 'muted' }, T('Parado.', 'Idle.')));
   refs.paintBoard = paintBoard;
 
   // ── Plan en el tablet del Zibo: el plugin lo mantiene al día solo; desde el FMC se usa el UPLINK de siempre
@@ -256,6 +262,9 @@ export function buildGround(flight) {
     refs.chockBtn?.setAttribute('aria-pressed', String(!!s.chocks));
     if (refs.chockBtn) refs.chockBtn.textContent = s.chocks ? T('Quitar calzos y conos', 'Remove chocks and cones') : T('Poner calzos y conos', 'Place chocks and cones');
     refs.eq.asu.classList.toggle('on', !!s.asu);
+    const jw = s.jetway; // los plugins de antes no lo mandan
+    refs.eq.jetway.style.display = jw && (jw.avail || jw.st !== 'free') ? '' : 'none';
+    refs.eq.jetway.classList.toggle('on', !!jw && jw.st !== 'free');
     refs.eq.fuel.classList.toggle('on', !!f.truck);
     refs.eq.tug.classList.toggle('on', !!s.pb?.started);
     // Combustible dentro de las alas y el depósito central
@@ -280,6 +289,8 @@ export function buildGround(flight) {
       row(T('Puertas', 'Doors'), open.length > 0, `${open.length} ${T('abiertas', 'open')}`, T('Todas cerradas', 'All closed'), true),
       row(T('GPU', 'GPU'), s.gpu.on, T('Conectado', 'Connected'), T('Retirado', 'Removed')),
       row(T('Calzos y conos', 'Chocks and cones'), s.chocks, T('Puestos', 'In place'), T('Quitados', 'Removed')),
+      jw ? row(T('Finger', 'Jetway'), jw.st !== 'free', { coming: `${T('En camino', 'On its way')} · ${jw.remain} s`, docked: T('En la puerta L1', 'At door L1'), leaving: `${T('Retirándose', 'Retracting')} · ${jw.remain} s` }[jw.st] || '',
+        jw.busy ? T('Buscando…', 'Searching…') : jw.avail ? T('Disponible', 'Available') : T('No hay en este stand', 'None at this stand')) : '',
       row(T('Aire de arranque (ASU)', 'Air start (ASU)'), !!s.asu, T('Conectado', 'Connected'), T('Retirado', 'Removed')),
       row(T('Camión de combustible', 'Fuel truck'), f.truck, T('En el avión', 'At the aircraft'), T('Retirado', 'Away')),
       row(T('Tractor de pushback', 'Pushback tug'), !!s.pb?.started, T('En marcha', 'Running'), T('Parado', 'Idle')));
